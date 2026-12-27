@@ -16,7 +16,7 @@ Updated 2026-12-27 by Claude Opus 5.6. Read this first, then `ASSESSMENT AND ROA
 - **Never tried on a real phone.** Frame rate, feel and sound are unknown.
 - Added 2026-12-26: spin drift, aerodynamic jump, Earth rotation, BC by speed, powder temperature and cant, in `src\effects.ts` and `src\ballistics.ts`. The first four are on by default, with switches in the menu under Ballistic effects. Details and references: `long-range-steel\VERIFICATION.md`.
 - Fixed: guidance failed on angled lanes in strong wind.
-- **Git (2026-12-27):** repository `MDMTStudios/Long-Range-Steel`; git data is in `.local~\git` so that it does not sync. **Public since 2026-12-27, whole history included, by Daniel's decision**: anything committed can be read by anyone, so nothing private may be committed. Release with `node release/release.mjs "What changed"` after commit and push; installed apps update themselves without a key. Never put a key in the code.
+- **Git (2026-12-27):** repository `MDMTStudios/Long-Range-Steel`; git data is in `.local~\git` so that it does not sync. **Public since 2026-12-27, whole history included, by Daniel's decision**: anything committed can be read by anyone, so nothing private may be committed. Versions are `1.0.` + year, day of the year, hour, minute (UTC), since 2026-12-27; before that, the hour. Release with `node release/release.mjs "What changed"` after commit and push; installed apps update themselves without a key. Never put a key in the code.
 - The untouched original is `C:\Users\danie\Desktop\Cloud\Codex\long-range-steel`; compare against it to see every change.
 
 ## Where things are

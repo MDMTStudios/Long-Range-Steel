@@ -23,10 +23,12 @@ run(process.execPath, [join(game, 'node_modules/typescript/bin/tsc'), '--noEmit'
 run(process.execPath, [join(game, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', join(out, 'assets/www'), '--emptyOutDir', '--logLevel', 'error'], { cwd: game });
 cpSync(join(game, 'THIRD_PARTY_LICENSES.md'), join(out, 'assets/www/licenses.txt'));
 
-// Resources, code and packaging. The version number is the build time, so each build installs over the last.
+// Resources, code and packaging. The version number is the build time, so each build installs over the last:
+// year, day of the year, hour and minute, UTC. Android allows no number above 2,100,000,000, too small for month and day with minutes.
 cpSync(join(here, 'res'), join(out, 'res'), { recursive: true });
 cpSync(join(game, 'public/icon-512.png'), join(out, 'res/drawable-nodpi/icon_art.png'));
-const stamp = new Date().toISOString().replace(/\D/g, ''), versionCode = test ? process.env.TEST_VERSION : stamp.slice(2, 10);
+const now = new Date(), stamp = now.toISOString().replace(/\D/g, ''), day = Math.floor((now - Date.UTC(now.getUTCFullYear(), 0, 0)) / 864e5);
+const versionCode = test ? process.env.TEST_VERSION : stamp.slice(2, 4) + String(day).padStart(3, '0') + stamp.slice(8, 12);
 writeFileSync(join(out, 'res/values/releases.xml'), `<resources><string name="releases" translatable="false">${releases}</string></resources>`);
 const manifest = readFileSync(join(here, 'AndroidManifest.xml'), 'utf8');
 writeFileSync(join(out, 'AndroidManifest.xml'), test ? manifest.replace('<application', '<application android:usesCleartextTraffic="true"') : manifest);

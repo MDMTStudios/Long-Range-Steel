@@ -18,7 +18,7 @@ if (git('status', '--porcelain')) stop('Commit first: a release must match a com
 
 git('fetch', 'origin'); const commit = git('rev-parse', 'HEAD'); if (git('rev-parse', '@{u}') !== commit) stop('Push first.');
 if (gh('repo', 'view', repo, '--json', 'visibility', '-q', '.visibility') !== 'PUBLIC') stop('The repository is not public, so phones could not download the update.');
-const version = get(process.execPath, [join(project, 'long-range-steel/android/build.mjs')]).match(/version (1\.0\.\d+)/)[1], tag = 'v' + version; // One release an hour at most: the version is the hour.
+const version = get(process.execPath, [join(project, 'long-range-steel/android/build.mjs')]).match(/version (1\.0\.\d+)/)[1], tag = 'v' + version; // The version is the minute of the build.
 gh('release', 'create', tag, join(project, name), '-R', repo, '--target', commit, '--title', 'Long Range ' + version, '--notes', notes, '--latest');
 
 // What phones will download is the file that was built.
