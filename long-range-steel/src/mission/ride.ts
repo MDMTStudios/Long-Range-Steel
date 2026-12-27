@@ -38,5 +38,14 @@ export function makeRide(level: Level) {
     if (e.primary && e.id !== hitId) status = 'failed';
     return state();
   }
-  return { advance, fire, state, active };
+  /**
+   * A man was hit, in his window or before it: men are in the world all ride, and a bullet that finds one early counts.
+   * After his window it is too late: that chance is already recorded as gone.
+   */
+  function strike(ms: number, id: string): RideState {
+    advance(ms);
+    if (status === 'riding' && !results[id] && events.some(e => e.id === id)) results[id] = 'hit';
+    return state();
+  }
+  return { advance, fire, strike, state, active };
 }

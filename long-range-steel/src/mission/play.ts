@@ -2,12 +2,13 @@
 // The rules are in ride.ts and the bullet in shot.ts; this file draws them and takes the player's input.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { scopeFov, type Aim, type BallisticsAdapter, type Conditions, type Sample, type Vec } from '../ballistics';
 import { NO_DRAW, drawShot, wobble, type Spread } from '../dispersion';
 import { POWER as ZOOM, drawMissionReticle, scopeZoom } from './rifle';
 import type { RangeAudio } from '../audio';
 import { makeRide, type Level, type RideEvent, type RideState } from './ride';
-import { bodyHit, cabinEye, feetAt, flight, leadAim, type Track, type World } from './shot';
+import { bodyHit, cabinEye, flight, leadAim, motionAt, positionAt, type Track, type World } from './shot';
 
 export interface MissionHost {
   adapter: BallisticsAdapter; conditions: Conditions; audio: RangeAudio;
@@ -60,9 +61,11 @@ export async function playMission(root: HTMLElement, base: string, host: Mission
   try {
     const [l, w, s, cityFile, cabinFile, patrol, sorn, launch, car, sky] = await Promise.all([get<Level>('m01.json'), get<World>('m01_world.json'), get<Story>('story.json'), model('m01_gondola'), model('cabin'), model('patrol'), model('sorn'), model('launch'), model('service_car'), new THREE.TextureLoader().loadAsync(base + 'coast.jpg')]);
     level = l; world = w; story = s; city = cityFile.scene; cabin = cabinFile.scene;
-    for (const [name, file] of [['patrol', patrol], ['sorn', sorn]] as const) {
-      file.scene.traverse(o => { o.frustumCulled = false; });
-      people[name] = { root: file.scene, mixer: new THREE.AnimationMixer(file.scene), clips: new Map(file.animations.map(c => [c.name, c])) };
+    // Every man is in the world for the whole ride, so each has his own figure.
+    for (const t of w.tracks) {
+      const file = l.events.find(e => e.id === t.id)?.primary ? sorn : patrol, root = cloneSkinned(file.scene);
+      root.traverse(o => { o.frustumCulled = false; });
+      people[t.id] = { root, mixer: new THREE.AnimationMixer(root), clips: new Map(file.animations.map(c => [c.name, c])) };
     }
     props['launch.glb'] = launch.scene; props['service_car.glb'] = car.scene;
     sky.colorSpace = THREE.SRGBColorSpace;
@@ -98,6 +101,7 @@ export async function playMission(root: HTMLElement, base: string, host: Mission
   const hold = () => { if (steady || !host.wobbleMil) return { yaw: 0, pitch: 0 }; const w = wobble(seed, seconds), size = host.wobbleMil / 1000; return { yaw: w.yaw * size, pitch: w.pitch * size }; };
   const calm = { ...host.conditions, windMph: 0 };
   const event = (id: string) => level.events.find(e => e.id === id)!, track = (id: string) => world.tracks.find(t => t.id === id)!;
+  const carried = world.tracks.filter(t => t.prop).map(t => ({ object: props[t.prop!], track: t, offset: t.propOffset! }));
 
   function size() { const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; opticKey = ''; }
   const eyepieceRadius = () => { const w = innerWidth, h = innerHeight; return Math.max(40, !host.touch ? Math.min(h * .405, w * .34) : w > h ? Math.min(h * .47, w / 2 - 130) : Math.min(h * .3, w * .47)); };
@@ -126,12 +130,12 @@ export async function playMission(root: HTMLElement, base: string, host: Mission
 
   /** The first thing of the town, the water or a vehicle that the bullet meets. Chords of about 5 m: the path bends 0.05 mm over that. */
   const caster = new THREE.Raycaster();
-  function obstruction(path: Sample[], fireMs: number, prop?: { object: THREE.Object3D; track: Track; offset: number[] }): { t: number; point: THREE.Vector3 } | undefined {
-    const a = new THREE.Vector3(), b = new THREE.Vector3(), solid = prop ? [city, prop.object] : [city], STEP = 20;
+  function obstruction(path: Sample[], fireMs: number): { t: number; point: THREE.Vector3 } | undefined {
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), solid = [city, ...carried.map(c => c.object)], STEP = 20;
     for (let i = 0; i < path.length - 1; i += STEP) {
       const p = path[i], q = path[Math.min(path.length - 1, i + STEP)];
       a.set(p.x, p.y, p.z); b.set(q.x, q.y, q.z); const length = a.distanceTo(b);
-      if (prop) { const f = feetAt(prop.track, fireMs + (p.t + q.t) * 500); prop.object.position.set(f.x + prop.offset[0], f.y + prop.offset[1], f.z + prop.offset[2]); prop.object.updateMatrixWorld(true); }
+      for (const c of carried) { const f = positionAt(c.track, fireMs + (p.t + q.t) * 500); c.object.position.set(f.x + c.offset[0], f.y + c.offset[1], f.z + c.offset[2]); c.object.updateMatrixWorld(true); }
       caster.set(a, b.sub(a).normalize()); caster.far = length;
       const hit = caster.intersectObjects(solid, true)[0];
       if (hit) return { t: p.t + (q.t - p.t) * hit.distance / length, point: hit.point };
@@ -145,16 +149,21 @@ export async function playMission(root: HTMLElement, base: string, host: Mission
     try {
       const path = await flight(host.adapter, calm, aim, world, fireMs, 320, draw.fps);
       if (!alive) return;
-      const target = world.tracks.find(t => t.startMs <= fireMs && fireMs < t.endMs && !down.has(t.id));
-      const wall = obstruction(path, fireMs, target?.prop ? { object: props[target.prop], track: target, offset: target.propOffset! } : undefined);
-      const hit = target && bodyHit(path, target, fireMs, wall?.t ?? Infinity);
-      lastShot = { hit: hit ? target!.id : null, wall: !!wall && !hit, t: hit?.t ?? wall?.t };
-      const before = ride.state();
-      state = ride.fire(Math.max(fireMs, before.elapsed), hit ? target!.id : null);
-      if (hit) arriving.push({ atMs: fireMs + hit.t * 1000, track: target!, from: cabinEye(world, fireMs) });
-      else if (wall) { const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTexture, color: 0xd8d2c4, transparent: true, depthWrite: false })); sprite.position.copy(wall.point); scene.add(sprite); puffs.push({ sprite, born: seconds + wall.t }); }
-      const settled = before.active && state.results[before.active];
-      if (settled) { const e = event(before.active!); note(e.primary ? (settled === 'hit' ? 'Sorn is down. The trace is broken.' : 'Missed.') : `${e.name}: ${settled === 'hit' ? 'down' : 'missed with the first shot'}`); }
+      const wall = obstruction(path, fireMs);
+      // Whoever the bullet reaches first, wherever he is on his way.
+      let target: Track | undefined, hit: Sample | undefined;
+      for (const t of world.tracks) { if (down.has(t.id) || arriving.some(a => a.track === t)) continue; const h = bodyHit(path, t, fireMs, wall?.t ?? Infinity); if (h && (!hit || h.t < hit.t)) { hit = h; target = t; } }
+      lastShot = { hit: target?.id ?? null, wall: !!wall && !hit, t: hit?.t ?? wall?.t };
+      const before = ride.state(), now = Math.max(fireMs, before.elapsed);
+      state = target ? ride.strike(now, target.id) : ride.fire(now, null);
+      if (target) {
+        arriving.push({ atMs: fireMs + hit!.t * 1000, track: target, from: cabinEye(world, fireMs) }); arriving.sort((a, b) => a.atMs - b.atMs);
+        const e = event(target.id), counts = state.results[target.id] === 'hit';
+        note(e.primary ? (counts ? 'Sorn is down. The trace is broken.' : 'Sorn is down, too late.') : `${e.name}: down${counts ? '' : ', but not with the first shot'}`);
+      } else {
+        if (wall) { const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffTexture, color: 0xd8d2c4, transparent: true, depthWrite: false })); sprite.position.copy(wall.point); scene.add(sprite); puffs.push({ sprite, born: seconds + wall.t }); }
+        if (before.active && state.results[before.active] === 'miss') { const e = event(before.active); note(e.primary ? 'Missed.' : `${e.name}: missed with the first shot`); }
+      }
     } finally { busy = false; }
   }
 
@@ -171,18 +180,20 @@ export async function playMission(root: HTMLElement, base: string, host: Mission
     return group[count % group.length];
   }
   function place() {
-    for (const p of Object.values(people)) p.root.visible = false;
-    for (const p of Object.values(props)) p.visible = false;
-    while (arriving.length && arriving[0].atMs <= ms) { const a = arriving.shift()!, feet = feetAt(a.track, a.atMs); down.set(a.track.id, { atMs: a.atMs, feet, clip: fallFor(a.track, a.from, feet, down.size) }); }
+    while (arriving.length && arriving[0].atMs <= ms) { const a = arriving.shift()!, feet = positionAt(a.track, a.atMs); down.set(a.track.id, { atMs: a.atMs, feet, clip: fallFor(a.track, a.from, feet, down.size) }); }
+    const eye = cabinEye(world, ms);
     for (const t of world.tracks) {
-      const fallen = down.get(t.id), shown = fallen ? ms < t.endMs + 9000 : ms >= t.startMs && ms < t.endMs;
-      if (!shown) continue;
-      const name = event(t.id).primary ? 'sorn' : 'patrol', p = people[name], prop = t.prop && props[t.prop];
+      const p = people[t.id], prop = t.prop ? props[t.prop] : undefined, fallen = down.get(t.id);
       // On a boat or in a cable car he is carried on; on foot he lies where he fell.
-      const feet = fallen && !prop ? fallen.feet : feetAt(t, Math.min(ms, t.endMs));
-      p.root.visible = true; p.root.position.set(feet.x, feet.y, feet.z); p.root.rotation.y = t.yawRad;
-      if (fallen) pose(name, fallen.clip, (ms - fallen.atMs) / 1000, true); else pose(name, t.clip, (ms - t.startMs) / 1000 * (p.clips.get(t.clip)?.duration ?? 1) / t.cycleSec, false);
-      if (prop) { prop.visible = ms < t.endMs; prop.position.set(feet.x + t.propOffset![0], feet.y + t.propOffset![1], feet.z + t.propOffset![2]); if (!prop.visible) p.root.visible = false; }
+      const feet = fallen && !prop ? fallen.feet : positionAt(t, ms), motion = motionAt(t, ms);
+      // The service car comes out of the upper station and goes into the lower one.
+      const there = !prop || t.prop !== 'service_car.glb' || feet.x < 548 && feet.x > -8;
+      p.root.visible = there && Math.hypot(feet.x - eye.x, feet.z - eye.z) < 600; p.root.position.set(feet.x, feet.y, feet.z); p.root.rotation.y = fallen ? p.root.rotation.y : motion.yawRad;
+      if (prop) { prop.visible = there; prop.position.set(feet.x + t.propOffset![0], feet.y + t.propOffset![1], feet.z + t.propOffset![2]); }
+      if (!p.root.visible) continue;
+      if (fallen) { pose(t.id, fallen.clip, (ms - fallen.atMs) / 1000, true); continue; }
+      const inWindow = ms >= t.startMs && ms < t.endMs, clip = prop || inWindow ? t.clip : motion.speed < .05 ? 'Idle' : motion.speed > 3 ? 'Run' : 'Walk';
+      pose(t.id, clip, ms / 1000 * (clip === t.clip ? (p.clips.get(clip)?.duration ?? 1) / t.cycleSec : 1), false);
     }
   }
 
@@ -196,7 +207,7 @@ export async function playMission(root: HTMLElement, base: string, host: Mission
     riding = true; el(root, 'mission-hud').classList.remove('hidden'); el(root, 'mission-touch').classList.toggle('hidden', !host.touch); note('The doors close. Three minutes to the upper station.', 5); resume();
   }
   const controls = host.touch ? 'Drag to aim. SCOPE raises the rifle, − and + change its power, FIRE shoots.' : 'Mouse to aim, left button to fire, right button or Q for the scope, wheel for its power (1 to 8), Esc to pause.';
-  const briefing = () => showPanel('Dead Air', [story.intro, 'Seven patrolmen show themselves along the ride, each for a few seconds. They are optional, and only the first shot at each counts. Captain Sorn appears at the upper station five seconds before the doors open: he carries the radio case. Miss him, or let him pass, and the mission fails.', 'You carry a 14.5-inch AR-15 loaded with 77 grain Sierra MatchKing at 2,550 feet a second, under a Trijicon 1-8×, zeroed at 100 yards. The cabin moves at 3 metres a second, and the bullet carries that speed with it. Lead accordingly.', controls], ['BOARD THE GONDOLA', begin], ['MAIN MENU', () => leave()]);
+  const briefing = () => showPanel('Dead Air', [story.intro, 'Seven patrolmen are posted along the ride. Each steps out of cover for a few seconds; some are in the open longer. They are optional, and only the first shot at each counts. Captain Sorn appears at the upper station five seconds before the doors open: he carries the radio case. Miss him, or let him pass, and the mission fails.', 'You carry a 14.5-inch AR-15 loaded with 77 grain Sierra MatchKing at 2,550 feet a second, under a Trijicon Credo 1-8×, zeroed at 100 yards. The cabin moves at 3 metres a second, and the bullet carries that speed with it. Lead accordingly.', controls], ['BOARD THE GONDOLA', begin], ['MAIN MENU', () => leave()]);
   function pause() { if (!riding || paused) return; showPanel('Paused', [`${clock(level.durationMs - ms)} to the upper station.`], ['RESUME', resume], ['START AGAIN', begin], ['LEAVE THE MISSION', () => leave()]); }
   function finish() {
     riding = false; const won = state.status === 'won', first = state.optionalHits, result = { won, firstShot: first };
@@ -264,5 +275,13 @@ export async function playMission(root: HTMLElement, base: string, host: Mission
     async aimAt(id: string) { const t = track(id), eye = cabinEye(world, ms), aim = await leadAim(a => flight(host.adapter, calm, a, world, ms), t, ms, eye); yaw = aim.yaw; pitch = aim.pitch; },
     look(y: number, p: number) { yaw = y; pitch = p; },
     fire, scope: setScope, zoom: setPower,
+    /** Nothing of the town stands between two points 1 m above the ground: a man can walk it. */
+    clear(a: number[], b: number[]) { const from = new THREE.Vector3(a[0], a[1] + 1, a[2]), d = new THREE.Vector3(b[0], b[1] + 1, b[2]).sub(from), len = d.length(); if (len < .01) return true; caster.set(from, d.normalize()); caster.far = len; return !caster.intersectObject(city, true).length; },
+    /** For working out cover: can the cabin at `atMs` see a man standing at `feet`, and how high is the ground there? */
+    probe(atMs: number, feet: number[]) {
+      const eye = cabinEye(world, atMs), from = new THREE.Vector3(eye.x, eye.y, eye.z), seen = [.5, 1.1, 1.65].filter(h => { const to = new THREE.Vector3(feet[0], feet[1] + h, feet[2]), d = to.clone().sub(from), len = d.length(); caster.set(from, d.normalize()); caster.far = len - .05; return !caster.intersectObject(city, true).length; }).length;
+      caster.set(new THREE.Vector3(feet[0], feet[1] + 1.2, feet[2]), new THREE.Vector3(0, -1, 0)); caster.far = 60; const g = caster.intersectObject(city, true)[0];
+      return { seen, ground: g ? +(g.point.y).toFixed(2) : null, on: g?.object.name };
+    },
   };
 }

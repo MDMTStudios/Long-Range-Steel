@@ -100,11 +100,17 @@ async function play(name, width, height, files, full) {
     await drag('#knob-e', 41); await p.up(1); await p.until(() => window.__steel.state().aim.elevation === .3);
     await drag('#knob-e', -14); await p.up(1); await p.until(() => window.__steel.state().aim.elevation === .2);
     await drag('#knob-e', -14); await p.up(1); await drag('#knob-e', -14); await p.up(1); await p.until(() => window.__steel.state().aim.elevation === 0);
-    await drag('#knob-w', -66); await p.until(() => window.__steel.state().aim.windage === -.5);
+    // The windage turret lies on its side: dragging down dials left, up dials right.
+    { const [x, y] = await p.at('#knob-w'); await p.down(1, [x, y]); for (let i = 1; i <= 8; i++) await p.move(1, [x, y + 66 * i / 8]); } await p.until(() => window.__steel.state().aim.windage === -.5);
     const held = (await state()).aim.windage; await page.waitForTimeout(300); assert.equal((await state()).aim.windage, held); await p.up(1);
 
     // Choose 500 yd, dial the solution, hold steady with one thumb and fire with the other.
-    await p.tap('#touch-next'); await p.until(() => window.__steel.state().selected === 1 && window.__steel.state().solution);
+    // In the scope, the plate buttons lay the rifle on the plate they choose, there and back.
+    { const was = await state(); if (!was.scoped) { await p.tap('#touch-scope'); await p.until(() => window.__steel.state().scoped); }
+      const from = (await state()).aim.yaw; await p.tap('#touch-next'); await p.until(() => window.__steel.state().selected === 1); const to = (await state()).aim.yaw; assert.notEqual(to, from, 'the scope swings to the next plate');
+      await p.tap('#touch-prev'); await p.until(() => window.__steel.state().selected === 0); await p.tap('#touch-next'); await p.until(() => window.__steel.state().selected === 1); assert.equal((await state()).aim.yaw, to);
+      if (!was.scoped) { await p.tap('#touch-scope'); await p.until(() => !window.__steel.state().scoped); } }
+    await p.until(() => window.__steel.state().selected === 1 && window.__steel.state().solution);
     await page.evaluate(() => { const s = window.__steel.state(), r = v => Math.round(v * 10) / 10; window.__steel.setAim({ ...window.__steel.sightAt(1), elevation: r(s.solution.elevation), windage: r(s.solution.windage) }); });
     await page.evaluate(() => window.__steel.setEye({ x: 0, y: 0, back: 0 })); await page.waitForTimeout(150); await p.shot(files[2]);
     const light = await page.evaluate(async png => { const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode(); const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'), s = i.width / innerWidth; x.drawImage(i, i.width / 2 - 60 * s, i.height / 2 - 60 * s, 120 * s, 120 * s, 0, 0, 1, 1); return x.getImageData(0, 0, 1, 1).data[1]; }, (await page.screenshot()).toString('base64'));
@@ -142,6 +148,6 @@ try {
     })(),
   ]);
   assert.deepEqual(errors, []);
-  const report = { passed: true, screens: done, checks: ['control size, reach and overlap', 'aim', 'pinch', 'turret drag', 'steady and fire with two thumbs', '500 yd hit', 'review', 'reload', 'pause releases touches'], errors };
+  const report = { passed: true, screens: done, checks: ['control size, reach and overlap', 'aim', 'pinch', 'turret drag', 'plate buttons in the scope', 'steady and fire with two thumbs', '500 yd hit', 'review', 'reload', 'pause releases touches'], errors };
   await writeFile('screenshots/mobile-browser-report.json', JSON.stringify(report, null, 2)); console.log(JSON.stringify(report));
 } finally { await browser.close(); }

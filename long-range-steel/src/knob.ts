@@ -8,14 +8,18 @@ const PER_MIL = 360 / MILS_PER_TURN, RAD = Math.PI / 180;
 export const CLICK_PIXELS = 13;
 
 /**
- * @param side the windage turret: its numbers count both ways from 0 and carry L or R.
- * Higher numbers stand to the left, so turning the near face to the right dials up, as on the real thing.
+ * @param side the windage turret: it lies on its side with the cap to the right, as on the right of a scope, and its
+ * numbers count both ways from 0 and carry L or R. R stands below the index, so pushing the near face up dials right.
+ * On the elevation turret higher numbers stand to the left, so turning the near face to the right dials up.
  */
 export function drawKnob(canvas: HTMLCanvasElement, mils: number, side: boolean) {
-  const w = canvas.clientWidth, h = canvas.clientHeight, ratio = Math.min(devicePixelRatio, 3);
-  if (!w || !h) return;
-  if (canvas.width !== Math.round(w * ratio) || canvas.height !== Math.round(h * ratio)) { canvas.width = Math.round(w * ratio); canvas.height = Math.round(h * ratio); }
-  const g = canvas.getContext('2d')!; g.setTransform(ratio, 0, 0, ratio, 0, 0); g.clearRect(0, 0, w, h);
+  const cw = canvas.clientWidth, ch = canvas.clientHeight, ratio = Math.min(devicePixelRatio, 3);
+  if (!cw || !ch) return;
+  if (canvas.width !== Math.round(cw * ratio) || canvas.height !== Math.round(ch * ratio)) { canvas.width = Math.round(cw * ratio); canvas.height = Math.round(ch * ratio); }
+  const g = canvas.getContext('2d')!; g.setTransform(ratio, 0, 0, ratio, 0, 0); g.clearRect(0, 0, cw, ch);
+  // The side turret is the same drawing turned a quarter turn: its length runs down the screen, its cap points right.
+  const w = side ? ch : cw, h = side ? cw : ch, way = side ? -1 : 1;
+  if (side) { g.translate(cw, 0); g.rotate(Math.PI / 2); }
   const cx = w / 2, R = w / 2 - 3, capTop = 2, capMid = h * .2, capEnd = h * .44, bandEnd = h * .8;
   const shade = (y0: number, y1: number, inset: number, light: string, dark: string) => {
     const fill = g.createLinearGradient(cx - R, 0, cx + R, 0); fill.addColorStop(0, '#060807'); fill.addColorStop(.28, dark); fill.addColorStop(.5, light); fill.addColorStop(.72, dark); fill.addColorStop(1, '#060807');
@@ -36,12 +40,12 @@ export function drawKnob(canvas: HTMLCanvasElement, mils: number, side: boolean)
   g.strokeStyle = g.fillStyle = '#e9ece2'; g.textAlign = 'center'; g.textBaseline = 'middle';
   const first = Math.ceil((mils - 2.9) * 10 - 1e-6), lastTick = Math.floor((mils + 2.9) * 10 + 1e-6), bandH = bandEnd - capEnd;
   for (let k = first; k <= lastTick; k++) {
-    const a = (k / 10 - mils) * PER_MIL * RAD, facing = Math.cos(a), x = cx - (R - 4) * Math.sin(a), whole = k % 10 === 0, half = k % 5 === 0;
+    const a = (k / 10 - mils) * PER_MIL * RAD, facing = Math.cos(a), x = cx - way * (R - 4) * Math.sin(a), whole = k % 10 === 0, half = k % 5 === 0;
     g.globalAlpha = Math.min(1, facing * 1.6); g.lineWidth = Math.max(.6, (whole ? 1.5 : 1) * facing);
     g.beginPath(); g.moveTo(x, bandEnd); g.lineTo(x, bandEnd - bandH * (whole ? .42 : half ? .3 : .2)); g.stroke();
     if (whole) {
       const m = k / 10, label = side ? (m ? `${Math.abs(m)}${m > 0 ? 'R' : 'L'}` : '0') : String(((m % MILS_PER_TURN) + MILS_PER_TURN) % MILS_PER_TURN);
-      g.save(); g.translate(x, capEnd + bandH * .3); g.scale(Math.max(.2, facing), 1); g.font = `${Math.round(bandH * .46)}px Arial`; g.fillText(label, 0, 0); g.restore();
+      g.save(); g.translate(x, capEnd + bandH * (side ? .34 : .3)); if (side) g.rotate(-Math.PI / 2); g.scale(side ? 1 : Math.max(.2, facing), side ? Math.max(.2, facing) : 1); g.font = `${Math.round(bandH * (side ? .36 : .46))}px Arial`; g.fillText(label, 0, 0); g.restore();
     }
   }
   g.restore(); g.globalAlpha = 1;
@@ -52,13 +56,14 @@ export function drawKnob(canvas: HTMLCanvasElement, mils: number, side: boolean)
   for (let i = 0; i < Math.min(3, turns); i++) { const y = bandEnd + 4 + i * 4; g.beginPath(); g.moveTo(cx - 12, y); g.lineTo(cx + 12, y); g.stroke(); }
 }
 
-/** Dragging to the right turns the turret up (or right); every CLICK_PIXELS is one click. */
-export function bindKnob(canvas: HTMLElement, click: (direction: 1 | -1) => void) {
+/** Dragging to the right turns the turret up; on the upright scale of the side turret, dragging up turns it right. Every CLICK_PIXELS is one click. */
+export function bindKnob(canvas: HTMLElement, click: (direction: 1 | -1) => void, vertical = false) {
+  const along = (e: PointerEvent) => vertical ? -e.clientY : e.clientX;
   let last: number | undefined, id = -1;
-  canvas.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); id = e.pointerId; canvas.setPointerCapture(id); last = e.clientX; });
+  canvas.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); id = e.pointerId; canvas.setPointerCapture(id); last = along(e); });
   canvas.addEventListener('pointermove', e => {
     if (e.pointerId !== id || last === undefined) return;
-    while (Math.abs(e.clientX - last) >= CLICK_PIXELS) { const d = e.clientX > last ? 1 : -1; last += d * CLICK_PIXELS; click(d); }
+    while (Math.abs(along(e) - last) >= CLICK_PIXELS) { const d = along(e) > last ? 1 : -1; last += d * CLICK_PIXELS; click(d); }
   });
   for (const type of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(type, e => { if (e.pointerId === id) { last = undefined; id = -1; } });
   canvas.addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowUp') click(1); else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') click(-1); else return; e.preventDefault(); e.stopPropagation(); });

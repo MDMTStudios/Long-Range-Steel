@@ -87,3 +87,11 @@ Browser suites need the dev server, `BROWSER_CHANNEL=msedge`, and `TEST_URL` if 
 - **Open with Daniel:** may the campaign's files be published (the app on his phone cannot have the mission otherwise); a real recording of a bullet on steel for the plate sound (none found with a usable licence that is clearly a rifle on a hanging plate: he records one, or approves a stopgap download from Freesound, candidates 43379 CC BY 3.0 and 372185 CC0).
 - **2026-12-27, Daniel: "Publish with campaign".** Releases are built with `LRS_CAMPAIGN=1`, so the app carries the campaign's files; they are still not in the repository.
 - **2026-12-27, Daniel:** mission 1's rifle is a 14.5-inch AR-15, 77 gr SMK at 2,550 fps, Trijicon 1-8x (`src/mission/rifle.ts`; a real rifle and scope by name, his choice, for the campaign only). Touch aiming is never inverted: left is left, right is right.
+
+## 2026-12-27, evening: men in cover, Credo, side windage turret
+
+Committed locally, **not pushed, not released** (the last release, v1.0.263612030, predates the issued rifle too):
+- Mission: every man is in the world for the whole ride and walks out of cover (`positionAt`/`motionAt` in `shot.ts`, routes from `tools/routes.mjs`, one figure each, `ride.strike` for a hit outside the window). Patrol boat at z -180 (about 180 m). Scope is the Trijicon Credo 1-8x28 MRAD (105.8 / 13.2 ft); reticle sizes still this project's own.
+- Phone: windage turret on its side at the right of the scope, level with the reticle (drag up = right); elevation centred over the reticle on every size; the two note lines under the solution are hidden on phones; the plate buttons lay the rifle on the plate when in the scope (that was why they seemed dead in Plate Challenge).
+- `public/campaign` is not in git: the scene data there (boat distance, routes) exists only on this machine and in a release built with `LRS_CAMPAIGN=1`.
+- Open: steel hit recording (Daniel records one, or approves a Freesound download); real-phone check of the mission; S1's roof has no lasting cover, so he paces between two chimneys and is in view for stretches outside his window.

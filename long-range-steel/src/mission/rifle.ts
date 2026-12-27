@@ -1,5 +1,5 @@
 // The rifle of campaign mission 1, as Daniel set it on 2026-12-27: a 14.5-inch AR-15, 77 gr Sierra MatchKing at 2,550 fps,
-// under a Trijicon 1-8x. Pure numbers, headless-testable.
+// under a Trijicon Credo 1-8x28 with the MRAD segmented circle reticle. Pure numbers, headless-testable.
 import { milPixels, scopeFov } from '../ballistics';
 import type { BallisticProfile } from '../profiles';
 import type { ReticleMark } from '../reticles';
@@ -16,18 +16,19 @@ export const MISSION_PROFILE: BallisticProfile = { name: '5.56 · 77 gr Sierra M
 export const MISSION_CYCLE_SECONDS = .25;
 
 /**
- * Trijicon VCOG 1-8x28: 109.2 ft at 1x and 13.1 ft at 8x, at 100 yards (Trijicon's specification, as listed by
- * Brownells and T.REX ARMS), joined by a power law. First focal plane.
+ * Trijicon Credo 1-8x28 (CR828-C-2900032): 105.8 ft at 1x and 13.2 ft at 8x, at 100 yards (Trijicon's specification,
+ * https://www.trijicon.com/products/details/cr828-c-2900032, as also listed by OpticsPlanet), joined by a power law.
+ * First focal plane, 0.1 mil clicks.
  */
 export const POWER: readonly [number, number] = [1, 8];
 /** True field of view, radians. */
-export const scopeField = (power: number) => 2 * Math.atan(109.2 / 600 * Math.pow(power, Math.log(13.1 / 109.2) / Math.log(8)));
+export const scopeField = (power: number) => 2 * Math.atan(105.8 / 600 * Math.pow(power, Math.log(13.2 / 105.8) / Math.log(8)));
 /** Zoom for `scopeFov` at which an eyepiece filling `fill` of the screen height shows that field. */
 export const scopeZoom = (power: number, fill: number) => Math.tan(58 * Math.PI / 360) * fill / Math.tan(scopeField(power) / 2);
 
 /**
  * The reticle, in milliradians: a segmented circle around a small centre cross with a dot, and mil marks on the lines.
- * The layout follows published descriptions and pictures of the VCOG's MRAD segmented circle / crosshair reticle.
+ * The layout follows published descriptions and pictures of the Credo's MRAD segmented circle reticle.
  * I found no manufacturer's sheet with its dimensions, so the sizes here are my own: they are not Trijicon's.
  */
 export const RETICLE = { circleRadius: 9, circleWidth: .9, dot: .35, line: .12 };

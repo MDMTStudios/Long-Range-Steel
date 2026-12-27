@@ -26,6 +26,8 @@ try {
   const before = (await state()).ms; await page.waitForTimeout(600); assert.ok((await state()).ms > before, 'the ride runs');
   await page.keyboard.press('Escape'); await panel('Paused'); const held = (await state()).ms; await page.waitForTimeout(300); assert.equal((await state()).ms, held, 'paused'); await button('RESUME');
   let s;
+  // Before his window the roof sentry is in the world but behind his chimney; the boat is already at sea.
+  for (const [name, at, id] of [['wait', 6000, 'S1'], ['step', 11000, 'S1']]) { await page.evaluate(async ([at, id]) => { const m = window.__mission; m.steady(); m.seek(at); m.freeze(); await m.aimAt(id); m.scope(true); m.zoom(id === 'S3' ? 8 : 2); }, [at, id]); await page.waitForTimeout(150); await page.screenshot({ path: `${shots}02-${name}.png` }); await page.evaluate(() => { window.__mission.scope(false); window.__mission.freeze(false); }); }
   for (const [id, at] of [['S1', 13500], ['S2', 34000], ['S3', 53000], ['S4', 72000], ['S5', 91000], ['S6', 110800], ['S7', 132800], ['P1', 176000]]) {
     await page.evaluate(async ([id, at]) => { const m = window.__mission; m.steady(); m.seek(at); m.freeze(); await m.aimAt(id); m.scope(true); m.zoom(id === 'S1' ? 1 : id === 'S3' ? 8 : 4); }, [id, at]);
     await page.waitForTimeout(120); await page.screenshot({ path: `${shots}02-${id}-scope.png` }); await page.evaluate(() => window.__mission.scope(false));

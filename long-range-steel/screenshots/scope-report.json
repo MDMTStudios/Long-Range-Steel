@@ -92,25 +92,25 @@
   "contextLossDifference": 0,
   "graphics": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 Ti Laptop GPU (0x000025A0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
   "openView": {
-    "fps": 62,
+    "fps": 61,
     "megabytes": 368.8141661999999,
     "triangles": 1262208,
     "calls": 720,
     "width": 2520,
     "height": 1680,
     "quality": 1,
-    "buildMs": 1574.2999999988824
+    "buildMs": 2264.199999999255
   },
   "scopeView": {
-    "fps": 137,
+    "fps": 131,
     "megabytes": 420.65416619999985,
     "triangles": 1174120,
     "calls": 203,
     "width": 2880,
     "height": 1920,
     "quality": 1,
-    "buildMs": 1574.2999999988824
+    "buildMs": 2264.199999999255
   },
-  "scriptMegabytes": 187,
+  "scriptMegabytes": 182,
   "passed": true
 }

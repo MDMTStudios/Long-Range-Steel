@@ -69,3 +69,8 @@ Open, Daniel's to decide:
 - Whether the public README's "steel plates and paper" line changes when it is published.
 
 Not done: the cue sheet's sounds, any sound of a hit, DLC download and delete, missions 2 to 10, a real-phone speed check.
+
+
+## 2026-12-27: mission 1 changes asked by Daniel
+
+Targets exist all ride and come out of cover; patrol boat about 180 m out; scope is the Trijicon Credo 1-8x28 MRAD. Done, see `long-range-steel/README.md` (Campaign).

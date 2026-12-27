@@ -5,7 +5,9 @@
 import { EYE, type Aim, type BallisticsAdapter, type Conditions, type Sample, type Vec } from '../ballistics';
 import { windConditions } from '../wind';
 
-export interface Track { id: string; startMs: number; endMs: number; feetStart: number[]; feetEnd: number[]; aimPoint: number[]; prop: string | null; propOffset: number[] | null; clip: string; cycleSec: number; yawRad: number }
+export interface Track { id: string; startMs: number; endMs: number; feetStart: number[]; feetEnd: number[]; aimPoint: number[]; prop: string | null; propOffset: number[] | null; clip: string; cycleSec: number; yawRad: number;
+  /** Where he is through the whole ride: waiting in cover, his window, and where he goes after it. Made by tools/cover.mjs. */
+  path?: { atMs: number; feet: number[] }[] }
 export interface World { durationMs: number; defaultVerticalFov?: number; cameraPath: { atMs: number; eye: number[] }[]; tracks: Track[] }
 /** A standing man for the bullet: a upright capsule from the soles. Shoulders are about 0.45 m wide. */
 export const BODY = { height: 1.8, radius: 0.22 };
@@ -26,6 +28,19 @@ export function cabinVelocity(world: World): Vec {
 /** Where the man's soles are. Outside his window he keeps his line, so a late bullet can be judged. */
 export function feetAt(track: Track, ms: number): Vec {
   return vec(lerp(track.feetStart, track.feetEnd, (ms - track.startMs) / (track.endMs - track.startMs)));
+}
+/** Where the man's soles are at any moment of the ride. Inside his window this is `feetAt`. */
+export function positionAt(track: Track, ms: number): Vec {
+  const p = track.path;
+  if (!p?.length) return feetAt(track, Math.max(track.startMs, Math.min(track.endMs, ms)));
+  if (ms <= p[0].atMs) return vec(p[0].feet);
+  for (let i = 1; i < p.length; i++) if (ms <= p[i].atMs) return vec(lerp(p[i - 1].feet, p[i].feet, (ms - p[i - 1].atMs) / Math.max(1, p[i].atMs - p[i - 1].atMs)));
+  return vec(p[p.length - 1].feet);
+}
+/** Metres per second over the ground at that moment, and the way he faces: the track's own in his window, else the way he walks. */
+export function motionAt(track: Track, ms: number): { speed: number; yawRad: number } {
+  const a = positionAt(track, ms - 50), b = positionAt(track, ms + 50), dx = b.x - a.x, dz = b.z - a.z, speed = Math.hypot(dx, dz) / .1;
+  return { speed, yawRad: ms >= track.startMs && ms < track.endMs || speed < .05 || track.prop ? track.yawRad : Math.atan2(dx, dz) };
 }
 export const trackVelocity = (t: Track): Vec => { const s = (t.endMs - t.startMs) / 1000; return { x: (t.feetEnd[0] - t.feetStart[0]) / s, y: (t.feetEnd[1] - t.feetStart[1]) / s, z: (t.feetEnd[2] - t.feetStart[2]) / s }; };
 
@@ -62,15 +77,15 @@ export function segmentDistance(p1: Vec, q1: Vec, p2: Vec, q2: Vec): { distance:
 /**
  * Where the bullet meets the man, if it does: he walks on while it flies.
  * @param until seconds of flight after which something else has stopped the bullet.
- * @param gone the moment he leaves sight; a bullet arriving later finds nobody.
+ * @param gone a moment after which he is no longer there, for tests.
  */
-export function bodyHit(path: Sample[], track: Track, fireMs: number, until = Infinity, gone = track.endMs): Sample | undefined {
+export function bodyHit(path: Sample[], track: Track, fireMs: number, until = Infinity, gone = Infinity): Sample | undefined {
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1], b = path[i];
     if (a.t > until) return;
     const ms = fireMs + (a.t + b.t) * 500;
     if (ms >= gone) return;
-    const feet = feetAt(track, ms), low = { ...feet, y: feet.y + BODY.radius }, high = { ...feet, y: feet.y + BODY.height - BODY.radius };
+    const feet = positionAt(track, ms), low = { ...feet, y: feet.y + BODY.radius }, high = { ...feet, y: feet.y + BODY.height - BODY.radius };
     const { distance, s } = segmentDistance(a, b, low, high);
     if (distance <= BODY.radius) { const t = a.t + (b.t - a.t) * s; return t <= until ? { x: a.x + (b.x - a.x) * s, y: a.y + (b.y - a.y) * s, z: a.z + (b.z - a.z) * s, t, velocity: a.velocity } : undefined; }
   }
@@ -80,7 +95,7 @@ export function bodyHit(path: Sample[], track: Track, fireMs: number, until = In
 export function passes(path: Sample[], track: Track, fireMs: number, eye: Vec, height: number): { right: number; up: number; t: number } {
   let best = { right: Infinity, up: Infinity, t: 0 }, least = Infinity;
   for (const p of path) {
-    const f = feetAt(track, fireMs + p.t * 1000), dx = p.x - f.x, dy = p.y - f.y - height, dz = p.z - f.z, d = Math.hypot(dx, dy, dz);
+    const f = positionAt(track, fireMs + p.t * 1000), dx = p.x - f.x, dy = p.y - f.y - height, dz = p.z - f.z, d = Math.hypot(dx, dy, dz);
     if (d < least) {
       least = d;
       const yaw = Math.atan2(f.x - eye.x, -(f.z - eye.z));
@@ -92,9 +107,9 @@ export function passes(path: Sample[], track: Track, fireMs: number, eye: Vec, h
 
 /** The aim that puts the bullet through the middle of the man, allowing for his walk, the cabin's travel and the drop. Used by tests and the test bridge only. */
 export async function leadAim(fly: (aim: Aim) => Promise<Sample[]>, track: Track, fireMs: number, eye: Vec, height = BODY.height * .62): Promise<Aim> {
-  const f = feetAt(track, fireMs), aim: Aim = { yaw: Math.atan2(f.x - eye.x, -(f.z - eye.z)), pitch: Math.atan2(f.y + height - eye.y, Math.hypot(f.x - eye.x, f.z - eye.z)), elevation: 0, windage: 0 };
+  const f = positionAt(track, fireMs), aim: Aim = { yaw: Math.atan2(f.x - eye.x, -(f.z - eye.z)), pitch: Math.atan2(f.y + height - eye.y, Math.hypot(f.x - eye.x, f.z - eye.z)), elevation: 0, windage: 0 };
   for (let i = 0; i < 8; i++) {
-    const miss = passes(await fly(aim), track, fireMs, eye, height), at = feetAt(track, fireMs + miss.t * 1000), range = Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z);
+    const miss = passes(await fly(aim), track, fireMs, eye, height), at = positionAt(track, fireMs + miss.t * 1000), range = Math.hypot(at.x - eye.x, at.y - eye.y, at.z - eye.z);
     aim.yaw -= miss.right / range; aim.pitch -= miss.up / range;
     if (Math.hypot(miss.right, miss.up) < .002) break;
   }
