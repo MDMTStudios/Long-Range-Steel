@@ -1,4 +1,5 @@
 import { chromium } from '@playwright/test';
+import { off, training } from './menu.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 
@@ -14,8 +15,8 @@ const trigger=async()=>{await page.mouse.down();await page.mouse.up();};
 try {
   await page.goto((process.env.TEST_URL||'http://127.0.0.1:5173')+'/?test=1&map=desert');
   await page.waitForFunction(()=>window.__steel?.state().ready&&window.__steel?.state().solution,{}, {timeout:60000});
-  await page.screenshot({path:'screenshots/01-range-menu.png'});
-  await page.locator('#sway').uncheck();await page.locator('#spread').uncheck();await page.locator('#wind-mode').selectOption('steady');await page.locator('#challenge').click();
+  await training(page);await page.screenshot({path:'screenshots/01-range-menu.png'});
+  await off(page,'sway','spread');await page.locator('#wind-mode').selectOption('steady');await page.locator('#challenge').click();
   await page.locator('#begin').click();await wait(()=>!window.__steel.state().paused);
   assert.equal(await page.evaluate(()=>!!document.pointerLockElement),true,'pointer lock acquired');
   await page.keyboard.press('Space');await page.mouse.wheel(0,-300);await page.keyboard.press('ArrowLeft');

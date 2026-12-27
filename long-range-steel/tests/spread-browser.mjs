@@ -1,5 +1,6 @@
 // Shot spread, hit chance, shot review and replay, with a fixed seed.
 import { chromium } from '@playwright/test';
+import { settings, training } from './menu.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 
@@ -19,7 +20,7 @@ async function shoot() {
   return state();
 }
 async function start(query) {
-  await page.goto((process.env.TEST_URL || 'http://127.0.0.1:5173') + '/?test=1&map=desert' + query); await ready(); await page.locator('#wind-mode').selectOption('steady'); await ready();
+  await page.goto((process.env.TEST_URL || 'http://127.0.0.1:5173') + '/?test=1&map=desert' + query); await ready(); await training(page); await page.locator('#wind-mode').selectOption('steady'); await ready();
   await page.locator('#begin').click(); await page.keyboard.press('Digit5'); await until(() => window.__steel.state().selected === 4 && window.__steel.state().odds !== undefined);
 }
 await mkdir('screenshots', { recursive: true });
@@ -29,12 +30,13 @@ try {
   const shown = async () => page.locator('#guide-odds').textContent(); assert.match(await shown(), />99%/);
 
   // Worse ammunition lowers the chance; switching everything off makes the shot certain.
-  await page.keyboard.press('Escape'); await page.locator('#spread-settings summary').click();
+  await page.keyboard.press('Escape'); await settings(page, 'realism', async () => {
   const changed = old => until(o => { const v = window.__steel.state().odds; return v !== undefined && v !== o; }, old);
   await set('velocitySdFps', 40); await changed(first.odds); const worse = (await state()).odds; assert.ok(worse < .95 && worse > .2, String(worse)); assert.match(await shown(), new RegExp(` ${Math.round(worse * 100)}%`));
   await page.screenshot({ path: 'screenshots/20-shot-spread.png' });
   await page.locator('#sway').uncheck(); await page.locator('#spread').uncheck(); await until(() => window.__steel.state().odds > .999);
   await page.locator('#sway').check(); await page.locator('#spread').check(); await changed(1); await set('velocitySdFps', 10); await until(o => Math.abs(window.__steel.state().odds - o) < 1e-9, first.odds);
+  });
   await page.locator('#begin').click();
 
   // Two shots with the same dial land apart, and the parts of each miss add up.
@@ -59,7 +61,7 @@ try {
   // The same seed repeats the scatter in a new session; another seed does not.
   await start('&seed=5'); assert.deepEqual((await shoot()).draw, one.draw);
   await start('&seed=6'); assert.notDeepEqual((await shoot()).draw, one.draw);
-  await page.keyboard.press('Escape'); await page.locator('#spread-settings summary').click(); await set('groupMoa', 1.5); await page.reload(); await ready();
+  await page.keyboard.press('Escape'); await settings(page, 'realism', () => set('groupMoa', 1.5)); await page.reload(); await ready();
   assert.equal((await state()).spreadSize.groupMoa, 1.5, 'saved');
   assert.deepEqual(errors, []);
   const report = { passed: true, hitChanceAt1000Yards: first.odds, checks: ['hit chance follows the settings', 'shots differ', 'parts of a miss add up', 'old shot recomputed exactly', 'replay not scored', 'seed', 'saved'], errors };

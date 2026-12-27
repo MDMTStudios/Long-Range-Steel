@@ -47,6 +47,16 @@ async function checkLayout(p) {
 async function play(name, width, height, files, full) {
   const p = await phone(name, width, height), { page, state } = p, cx = width / 2, cy = height / 2;
   try {
+    // The main menu: every choice on screen and thumb sized; every settings page fits sideways.
+    for (const q of ['#open-campaign', '#open-training', '#open-settings']) { const b = await page.locator(q).boundingBox(); assert.ok(b.y >= 0 && b.y + b.height <= height && b.height >= 40, `${name}: ${q} shows without scrolling`); }
+    if (files) await p.shot(name === 'portrait' ? '35-phone-portrait-home' : '33-phone-home');
+    await p.tap('#open-settings');
+    for (const tab of ['rifles', 'graphics', 'sound', 'realism', 'controls', 'dlc']) {
+      await page.locator('#tab-' + tab).scrollIntoViewIfNeeded(); await p.tap('#tab-' + tab); assert.equal(await page.locator('#settings-' + tab).isVisible(), true, tab);
+      assert.equal(await page.locator('#menu').evaluate(e => [...e.querySelectorAll('.screen-settings *')].every(x => { const b = x.getBoundingClientRect(); return !b.width || b.left >= 0 && b.right <= innerWidth + 1; })), true, `${name}: ${tab} fits sideways`);
+      if (files && tab === 'realism') await p.shot(name === 'portrait' ? '36-phone-portrait-settings' : '34-phone-settings');
+    }
+    await page.locator('.screen-settings .back').scrollIntoViewIfNeeded(); await p.tap('.screen-settings .back'); await p.tap('#open-training');
     if (files) await p.shot(files[0]);
     if (name === 'portrait') {
       // An own rifle with its own drag curve fits the narrow workbench.

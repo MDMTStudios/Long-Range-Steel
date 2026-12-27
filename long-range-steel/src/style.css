@@ -183,3 +183,41 @@ body:not(.touch).reading-wind .range-card{max-height:calc(100vh - 235px)}
 .equipment-top{box-shadow:0 -40px 0 #17251d}
 .touch #equipment-dialog select[id$="-unit"]{min-height:0;height:26px;font-size:12px;padding:2px 6px}
 #call-along{margin-top:3px}#call-along:not(:empty){display:block}.touch #call-along{display:none}
+/* Menu screens: only the one named on #menu shows. */
+.menu:not([data-screen=home]) .screen-home,.menu:not([data-screen=campaign]) .screen-campaign,.menu:not([data-screen=training]) .screen-training,.menu:not([data-screen=settings]) .screen-settings{display:none}
+.main-menu{display:flex;flex-direction:column;gap:10px;margin-top:34px;max-width:440px}
+.main-menu button{display:flex;flex-direction:column;align-items:flex-start;gap:7px;padding:18px 22px;text-align:left;background:#1b2b21d9;border-color:#a3b78c55}
+.main-menu button:hover{background:#2b3d30;border-color:var(--accent)}
+.main-menu b{font-size:15px;letter-spacing:2.5px;color:#f0eee0}
+.main-menu span{font-size:12px;color:#aebba7}
+#app-update{max-width:440px}
+.back{background:transparent;border:0;padding:10px 12px 10px 0;font:11px monospace;letter-spacing:1px;color:#c5cbb8;white-space:nowrap}
+.back:hover{background:transparent;color:#ead0a5}
+.page{width:620px;max-width:100%;max-height:100%;overflow:auto;padding:22px 28px 28px;font-size:13px;line-height:1.6;color:#bdc7b6}
+.page-head h2{font:400 32px Georgia,serif;color:#f0eee0;margin:4px 0 18px}
+.page label{display:block;font-size:13px;margin:18px 0 0}
+.page h3{font:11px monospace;letter-spacing:1.5px;color:var(--accent);margin:28px 0 0}
+.page input[type=range]{width:calc(100% - 70px);margin:15px 0 6px;accent-color:var(--accent)}
+.page .toggles label{font-size:13px;margin-top:14px;gap:8px}
+.page .condition-grid label{font-size:11px}
+.page .note,.page .physics-note{font-size:12px;line-height:1.6;color:var(--muted);margin:16px 0 0}
+.page .now strong{display:block;font:20px Georgia,serif;color:#f0eee0}
+.page .equipment-launch{margin:16px 0 0}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--line);padding-bottom:12px}
+.tabs button{flex:1 0 auto;padding:11px 10px;font:11px monospace;letter-spacing:.6px;background:#1b2b2166}
+.tabs [aria-selected=true]{background:#52604845;border-color:#c5ae7b;color:#f0d7af}
+#training-settings{display:block;text-align:left;margin-top:12px;color:#d9cdb0;font-size:10px}
+.touch .page{width:100%;flex:none;max-height:none;padding:6px 16px 18px}
+.touch .page-head{display:flex;align-items:center;gap:6px}
+.touch .page-head h1,.touch .page-head h2{font-size:22px;margin:4px 0;letter-spacing:0}
+.touch .back,.touch .tabs button,.touch #training-settings{min-height:40px}
+.touch .back{font-size:12px}
+.touch .screen-home{align-self:center}
+.touch .main-menu{margin-top:14px;gap:8px;max-width:none}
+.touch .main-menu button{padding:12px 16px;gap:4px;min-height:56px}
+.touch .key-help{display:none}
+body:has(#menu:not(.hidden)) #menu-button{visibility:hidden}
+[role=tabpanel]>.toggles:first-child{border-top:0;margin-top:4px}
+.tabs button{transition:none}
+#updating{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;width:max-content;max-width:calc(100% - 32px);padding:18px 24px;background:#d5b07a;color:#1e2a1f;font-size:15px;line-height:1.5;pointer-events:none}
+#updating b{display:block;letter-spacing:1.5px;font-size:13px}

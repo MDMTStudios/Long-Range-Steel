@@ -28,10 +28,10 @@ public class MainActivity extends Activity {
   private static final String HOST = "appassets.androidplatform.net";
   private static final String START = "https://" + HOST + "/index.html";
 
-  // Back closes the equipment window, then pauses, then leaves the game.
+  // Back closes the equipment window, then pauses or goes one menu back, then leaves the game.
   private static final String BACK =
       "(()=>{const d=document.querySelector('dialog[open]');if(d){if(d.dispatchEvent(new Event('cancel',{cancelable:true})))d.close();return true;}"
-      + "if(!document.querySelector('#menu.hidden'))return false;"
+      + "if(!document.querySelector('#menu.hidden,#menu[data-back]'))return false;"
       + "document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',bubbles:true}));return true;})()";
 
   private static final int CHOOSE = 1;

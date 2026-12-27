@@ -61,7 +61,7 @@ public class Updater {
   @JavascriptInterface public synchronized String state() {
     try {
       return new JSONObject().put("version", name(installed())).put("working", working)
-          .put("ready", ready > 0 ? name(ready) : "").put("message", message).toString();
+          .put("ready", ready > 0 ? name(ready) : "").put("auto", ready > 0 && automatic()).put("message", message).toString();
     } catch (JSONException impossible) { return "{}"; }
   }
   @JavascriptInterface public void check() {
@@ -79,6 +79,13 @@ public class Updater {
     else commit(false);
   }); }
 
+  /** The page asks for this only on the main menu with nothing begun. Android closes the game and does not let it open itself again. */
+  @JavascriptInterface public void installNow() { main.post(() -> {
+    synchronized (this) { if (!visible || busy || working || ready == 0 || !automatic()) return; }
+    commit(false);
+  }); }
+  private boolean automatic() { return Build.VERSION.SDK_INT >= 31 && ready != tried && app.getPackageManager().canRequestPackageInstalls(); }
+
   // Called by the activity.
   void shown() {
     visible = true;
@@ -88,7 +95,7 @@ public class Updater {
   /** Out of sight is the moment an update disturbs nobody. */
   void hidden() {
     visible = false;
-    if (Build.VERSION.SDK_INT >= 31 && ready > 0 && ready != tried && !busy && !working && app.getPackageManager().canRequestPackageInstalls()) commit(true);
+    if (ready > 0 && !busy && !working && automatic()) commit(true);
   }
 
   private void work() {

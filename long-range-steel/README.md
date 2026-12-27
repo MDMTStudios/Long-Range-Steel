@@ -23,7 +23,9 @@ For the production preview, stop the development server first or use another por
 
 ## Ranges
 
-Choose a range on the main or pause menu. Changing ranges starts a fresh session and keeps your equipment and preferences. The chosen range persists locally.
+The main menu offers **Campaign** (in preparation), **Training** and **Settings**. Settings has pages for rifles, graphics, sound, realism, controls and DLC; DLC will list campaigns to download and delete, and is empty for now. Settings open from a paused session too, and going to the main menu keeps the session.
+
+Choose a range under Training or on the pause menu. Changing ranges starts a fresh session and keeps your equipment and preferences. The chosen range persists locally.
 
 | Range | Targets | Distance |
 |---|---:|---|
@@ -39,8 +41,8 @@ Granite Pass is the default for new players, a glacial valley between granite wa
 - **Enter the Range**, then **Space** or right-click to scope. Wheel changes magnification from 5× to 25×.
 - Mouse aims when captured. When capture is unavailable, **drag to aim, click to fire**, or press **F**. Dragging does not fire. The on-screen FIRE button also works.
 - **The scope behaves like a 5-25x56.** Turn the **parallax** knob with **Q / E** (or − / +) until the plate is sharp: at the wrong setting the picture blurs and the reticle shifts over the target as your head moves. Swinging fast or firing moves your eye out of place and a black crescent or ring appears; it settles by itself. **Eye position** in the pause menu switches head movement off; focus blur stays.
-- **Shift** steadies the hold; sway can be disabled in the pause menu.
-- **Shot spread** (pause menu) gives each shot its own velocity and rifle error. Set the velocity SD, the average five-shot group and the wobble there, or switch it off for perfectly repeatable shots.
+- **Shift** steadies the hold; sway can be disabled in Settings, Realism.
+- **Shot spread** (Settings, Realism) gives each shot its own velocity and rifle error. Set the velocity SD, the average five-shot group and the wobble there, or switch it off for perfectly repeatable shots.
 - The range card shows the **hit chance** with the solution dialled, centred and held steady. It assumes your wind call is right and the range exact, so it is the best case.
 - **The wind is yours to read.** By default it is unknown, differs along the range and gusts. The card shows a meter that reads only where you stand. Orange flags stand at about a third to half of the distances: they point where the air goes and stand out about 4 degrees per mph. Set **your wind call** with **N / M** or the card's **− / +**, or press **B** (or click the meter) to copy the meter. The call is the part of the wind that blows across the range; copying the meter also takes over its head or tail part, shown under the call, which matters for plates far to the side. The card's elevation and windage follow it, and it also says what being 1 mph wrong costs at that plate.
 - **Wind** in the menu has three settings: *Unknown*, *Your average* (you set speed and direction; it still changes and gusts), and *Steady and known* (an even wind and an exact card, for practice). **Changes and gusts** sets how much it varies.
@@ -48,7 +50,7 @@ Granite Pass is the default for new players, a glacial valley between granite wa
 - **↑ / ↓** dial elevation; **← / →** dial windage. Each click is **0.1 mil**. Elevation has a **zero stop** 0.5 mil below zero and shows which 12 mil turn it is on. It goes up to +100 mil, far more than a real scope, so that the 2,500 yd plate can be dialled; windage is ±30 mil. The top-right panel always shows both settings and has clickable controls. Positive elevation is up; positive windage is right. **Z** resets both.
 - **R** reloads after the bolt finishes cycling. **1–9** select the first nine plates; **[ / ]** select the previous/next plate. Every plate is also clickable on the range card. Selection never moves your aim. **I/J/K/L** provide fine aim.
 - **C** opens equipment. **V** toggles last-shot review and the full trajectory. **H** hides the range card. **Escape** pauses and releases the mouse.
-- Wind and atmosphere can be edited between completed shots. Optional visual tracer and vapor trail switches are in the pause menu. Full-trajectory review is off by default.
+- Wind and atmosphere can be edited between completed shots. Optional visual tracer and vapor trail switches are in Settings, Realism. Full-trajectory review is off by default.
 
 ### On a phone or tablet
 
@@ -61,7 +63,7 @@ Touch controls appear at the first touch; landscape gives the best view.
 - Pinch, or **+ / −**, changes magnification. Tap a turret arrow for 0.1 mil; hold it to spin.
 - Equipment is on the pause menu. The game goes full screen where the browser allows it (not on iPhones).
 
-The resolution drops in steps when the game stays under 30 frames a second. **Show speed** in the menu displays frames per second.
+The resolution drops in steps when the game stays under 30 frames a second. That is the *Automatic* picture quality; *Low*, *Medium* and *High* in Settings, Graphics keep a fixed resolution, and shadows have their own setting. **Show speed** there displays frames per second.
 
 ### Android app
 
@@ -72,7 +74,7 @@ node android/build.mjs        # builds ..\LongRangeSteel.apk; needs the Android 
 node tests/apk-android.mjs    # plays the installed APK on a running emulator (ANDROID_SERIAL, default emulator-5580)
 ```
 
-**Updates:** releases are in the repository `MDMTStudios/Long-Range-Steel`. No key or account is needed. The app looks for a new release when it opens (at most every six hours), downloads it, checks it, and installs it when you leave the game with no shots in the session, or when you tap INSTALL NOW. Android asks once for permission to install; before Android 12 it asks every time.
+**Updates:** releases are in the repository `MDMTStudios/Long-Range-Steel`. No key or account is needed. The app looks for a new release when it opens (at most every six hours), downloads it, checks it, and installs it on the main menu before you begin, after a notice (Android closes the game; open it again), or when you leave the game with no shots in the session, or when you tap INSTALL NOW. Android asks once for permission to install; before Android 12 it asks every time.
 
 ```sh
 node tests/apk-update.mjs                 # a real self-update on a running emulator, against a stand-in for GitHub
@@ -128,6 +130,7 @@ Start the server, then run:
 ```sh
 npx playwright install chromium
 npm run test:browser
+node tests/menu-browser.mjs
 node tests/equipment-browser.mjs
 node tests/maps-browser.mjs
 node tests/mobile-browser.mjs

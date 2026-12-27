@@ -5,13 +5,14 @@ Updated 2026-12-27 by Claude Opus 5.6. Read this first, then `ASSESSMENT AND ROA
 ## State
 
 - **Decided by Daniel 2026-12-27: stay on the web, and support phones.** Unity is off the table.
-- The game runs on desktop and, in an emulated phone browser, by touch. 77 numerical tests, the build, nine browser suites and two Android tests pass.
+- The game runs on desktop and, in an emulated phone browser, by touch. 77 numerical tests, the build, ten browser suites and two Android tests pass.
 - **Two line-by-line reviews and custom rifles are done (2026-12-27).** `src\drag.ts` reads a bullet's own drag curve; the workbench has the rifle *My own rifle*. The wind call now includes its head or tail part (`windConditions`), without which far plates to the side were missed. The app needs no key to update.
 - **Stage 4 is done (2026-12-27):** `src\optics.ts` (eye box, parallax, turns, zero stop; no rendering), `src\eyepiece.ts` (draws blur and shadow), Granite Pass in `src\alpine-ground.ts` (shape, shared with the bullet) and `src\alpine.ts` (look), `src\noise.ts`. All generated, no downloads. The other ranges keep the old scenery in `src\scene.ts` until stage 7. `tests\scope-browser.mjs` measures the picture.
 - **Stage 3 is done (2026-12-27):** `src\wind.ts` (one seeded wind field for bullet, flags and meter), wind call and three wind modes in `src\main.ts`, flags in `src\scene.ts`. **The default wind is now unknown**; tests that need exact hits choose `steady`.
 - **Stage 2 is done (2026-12-27):** `src\dispersion.ts` (seeded spread, wobble, hit chance), `src\shots.ts` (shot records, replay, breakdown of a miss). `?seed=5` in the address fixes the session's seed.
 - Added 2026-12-27: `src\touch.ts` (all touch input), phone layout at the end of `src\style.css` under `body.touch`, true scope field on phones (`trueField`, `eyepieceZoom` in `src\ballistics.ts`), eyepiece-only rendering and automatic resolution in `src\scene.ts`, icons and manifest in `public\`.
 - **Daniel wants an APK (2026-12-27).** `LongRangeSteel.apk` is built by `long-range-steel\android\build.mjs` without Gradle or downloads, and passes `tests\apk-android.mjs` on an emulator.
+- **New main menu (2026-12-27):** Campaign (placeholder), Training, Settings with six pages. Screens are sections in `src\main.ts`, shown by `data-screen` on `#menu`. The plan and Daniel's open choices are in `CAMPAIGN PLAN.md`. The app also installs a waiting update on the main menu.
 - **Never tried on a real phone.** Frame rate, feel and sound are unknown.
 - Added 2026-12-26: spin drift, aerodynamic jump, Earth rotation, BC by speed, powder temperature and cant, in `src\effects.ts` and `src\ballistics.ts`. The first four are on by default, with switches in the menu under Ballistic effects. Details and references: `long-range-steel\VERIFICATION.md`.
 - Fixed: guidance failed on angled lanes in strong wind.

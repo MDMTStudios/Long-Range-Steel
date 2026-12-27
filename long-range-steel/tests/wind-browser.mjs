@@ -1,5 +1,6 @@
 // Reading the wind: flags, meter, wind call, gusts, and what a wrong call does.
 import { chromium } from '@playwright/test';
+import { off, training } from './menu.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 
@@ -22,7 +23,7 @@ async function fire() {
 }
 await mkdir('screenshots', { recursive: true });
 try {
-  await page.goto((process.env.TEST_URL || 'http://127.0.0.1:5173') + '/?test=1&map=desert&seed=33'); await card();
+  await page.goto((process.env.TEST_URL || 'http://127.0.0.1:5173') + '/?test=1&map=desert&seed=33'); await card(); await training(page);
   // By default the wind is unknown and the card says only what a shooter could know.
   const first = await state(); assert.equal(first.windMode, 'unknown'); assert.equal(await page.locator('#wind-speed').isVisible(), false);
   await page.locator('#begin').click(); await page.keyboard.press('Digit5'); await until(() => window.__steel.state().selected === 4 && window.__steel.state().odds !== undefined);
@@ -40,7 +41,7 @@ try {
   assert.ok(one.length >= 3 && one.length < 5); assert.ok(one.some((f, i) => Math.abs(f.degrees - two[i].degrees) > .3)); assert.ok(Math.max(...two.map(f => f.degrees)) - Math.min(...two.map(f => f.degrees)) > .5);
 
   // Same dial, perfect hold and ammunition: gusts alone spread the shots.
-  await page.keyboard.press('Escape'); await page.locator('#sway').uncheck(); await page.locator('#spread').uncheck(); await page.locator('#begin').click(); await card(); await dial();
+  await page.keyboard.press('Escape'); await off(page, 'sway', 'spread'); await page.locator('#begin').click(); await card(); await dial();
   const gusts = []; for (let i = 0; i < 3; i++) gusts.push((await fire()).impact.point.x); assert.ok(Math.max(...gusts) - Math.min(...gusts) > .05, 'gusts move the impact: ' + gusts);
 
   // Known 10 mph with no changes: a call of zero misses downwind, and the review blames the wind.

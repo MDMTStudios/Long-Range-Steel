@@ -8,6 +8,12 @@ import {Alpine,SUN} from './alpine';
 import {Eyepiece} from './eyepiece';
 import {CENTRED,lensOffset,type EyePosition} from './optics';
 
+export const QUALITIES=['auto','low','medium','high'] as const,SHADOWS=['auto','off','low','high'] as const;
+export type Quality=typeof QUALITIES[number];
+export type Shadows=typeof SHADOWS[number];
+/** Share of the full resolution. */
+const FIXED={low:.6,medium:.8,high:1};
+
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const color=(v:number)=>new THREE.Color(v);
 function mat(c:number,roughness=.85,metalness=0){return new THREE.MeshStandardMaterial({color:c,roughness,metalness});}
@@ -233,25 +239,34 @@ export class RangeScene {
   get flagAngles(){return this.flags.map(f=>({metres:f.metres,degrees:90+f.cloth.rotation.z*180/Math.PI,turn:f.turn.rotation.y}));}
   private frames=0;private slow=0;private fast=0;private patience=600;
   /** The open view and the scope find their own resolution: one may be slow where the other is not. */
-  private qualities={open:1,scope:1};private get view(){return this.eyepiece?'scope' as const:'open' as const;}private get quality(){return this.qualities[this.view];}private mobile=false;private eyepiece=0;
+  private qualities={open:1,scope:1};private get view(){return this.eyepiece?'scope' as const:'open' as const;}private get quality(){return this.detail==='auto'?this.qualities[this.view]:FIXED[this.detail];}
+  private detail:Quality='auto';private shadows:Shadows='auto';private mobile=false;private eyepiece=0;
   /** Phones start at a moderate resolution with a smaller shadow map. */
   setMobile(){
     this.mobile=true;
-    this.scene.traverse(o=>{if(o instanceof THREE.DirectionalLight){o.shadow.mapSize.set(1024,1024);o.shadow.map?.dispose();o.shadow.map=null;}});
+    this.setDetail(this.detail,this.shadows);
+  }
+  /** The player's choice. Automatic finds its own resolution; the others keep theirs. */
+  setDetail(quality:Quality,shadows:Shadows){
+    this.detail=quality;this.shadows=shadows;this.frames=this.slow=this.fast=0;
+    const size=this.shadowSize,shadow=this.sun.shadow;this.sun.castShadow=size>0;
+    if(size&&shadow.mapSize.x!==size){shadow.mapSize.set(size,size);shadow.map?.dispose();shadow.map=null;}
     this.applyQuality();
   }
+  /** Pixels along each side of the shadow picture; 0 without shadows. */
+  get shadowSize(){return {off:0,low:1024,high:4096,auto:this.mobile?1024:2048}[this.shadows];}
   /** Through the scope only the eyepiece is drawn, which pays for a sharper picture. 0 = whole screen. */
   setEyepiece(radius:number){
     if(radius===this.eyepiece)return;
     this.eyepiece=radius;this.frames=this.slow=this.fast=0;this.applyQuality();
   }
   private applyQuality(){
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio,this.eyepiece?2.3:this.mobile?1.5:1.75)*this.quality);
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio,this.eyepiece?2.3:this.detail==='high'?2:this.mobile?1.5:1.75)*this.quality);
     this.fit();
   }
   /** Lowers the resolution in steps while most pictures take longer than a thirtieth of a second. A few hitches do not count. */
   adaptQuality(seconds:number){
-    if(seconds>.5)return;
+    if(seconds>.5||this.detail!=='auto')return;
     if(seconds>1/30)this.slow++;if(++this.frames<45)return;
     const slow=this.slow/this.frames;this.frames=this.slow=0;
     this.fast=slow<.05?this.fast+45:0;
@@ -267,7 +282,7 @@ export class RangeScene {
     this.scene.traverse(o=>{const m=o as THREE.Mesh;if(!m.geometry)return;if(m instanceof THREE.InstancedMesh)bytes+=m.instanceMatrix.array.byteLength+(m.instanceColor?.array.byteLength??0);
       if(!seen.has(m.geometry)){seen.add(m.geometry);for(const a of Object.values(m.geometry.attributes))bytes+=(a as THREE.BufferAttribute).array.byteLength;bytes+=m.geometry.index?.array.byteLength??0;}
       for(const s of Array.isArray(m.material)?m.material:[m.material])texture((s as THREE.MeshStandardMaterial).map);});
-    const size=this.renderer.getDrawingBufferSize(new THREE.Vector2());bytes+=size.x*size.y*8*5+this.sun.shadow.mapSize.x**2*4;
+    const size=this.renderer.getDrawingBufferSize(new THREE.Vector2());bytes+=size.x*size.y*8*5+this.shadowSize**2*4;
     return {megabytes:bytes/1e6,triangles:this.work.triangles,calls:this.work.calls,width:size.x,height:size.y,quality:this.quality,buildMs:this.buildMs};
   }
   private buildMs=0;

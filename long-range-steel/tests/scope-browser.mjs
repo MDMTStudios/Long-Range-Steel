@@ -1,5 +1,6 @@
 // Measures the scope in the finished picture: sizes in pixels, not the numbers the code meant to draw.
 import {chromium} from '@playwright/test';
+import { off, training } from './menu.mjs';
 import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
 const browser=await chromium.launch({headless:true,channel:process.env.BROWSER_CHANNEL||'msedge',args:['--enable-webgl','--enable-unsafe-swiftshader','--force_high_performance_gpu']});
@@ -33,7 +34,7 @@ function plateEdges(v,centre){
 const angle=(a,b)=>Math.acos(a.reduce((s,x,i)=>s+x*b[i],0)/Math.hypot(...a)/Math.hypot(...b))*1000;
 try{
   await page.goto((process.env.TEST_URL||'http://127.0.0.1:5173')+'/?test=1&map=mountain');await page.waitForFunction(()=>window.__steel?.state().solution,{},{timeout:60000});
-  await page.locator('#sway').uncheck();await page.locator('#wind-mode').selectOption('steady');await page.locator('#begin').click();await page.waitForFunction(()=>!window.__steel.state().paused);
+  await training(page);await off(page,'sway');await page.locator('#wind-mode').selectOption('steady');await page.locator('#begin').click();await page.waitForFunction(()=>!window.__steel.state().paused);
   // Zero stop, turns and the parallax knob.
   for(let i=0;i<8;i++)await page.keyboard.press('ArrowDown');
   assert.equal((await state()).aim.elevation,-.5,'zero stop');assert.match(await page.locator('#toast').innerText(),/zero stop/i);

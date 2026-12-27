@@ -1,11 +1,15 @@
 // Original procedural audio. No samples, network requests or third-party audio assets.
 export class RangeAudio {
-  ctx?:AudioContext; master?:GainNode; muted=false;
+  ctx?:AudioContext; master?:GainNode; muted=false; volume=1;
+  private get gain(){return this.muted?0:.45*this.volume;}
   async start(){
-    if(!this.ctx){this.ctx=new AudioContext();this.master=this.ctx.createGain();this.master.gain.value=this.muted?0:.45;this.master.connect(this.ctx.destination);this.noise(2,.016,550,true);}
+    if(!this.ctx){this.ctx=new AudioContext();this.master=this.ctx.createGain();this.master.gain.value=this.gain;this.master.connect(this.ctx.destination);this.noise(2,.016,550,true);}
     await this.ctx.resume();
   }
-  mute(value:boolean){this.muted=value;if(this.master)this.master.gain.setTargetAtTime(value?0:.45,this.ctx!.currentTime,.05);}
+  mute(value:boolean){this.muted=value;this.apply();}
+  /** 0 to 1. */
+  setVolume(value:number){this.volume=value;this.apply();}
+  private apply(){if(this.master)this.master.gain.setTargetAtTime(this.gain,this.ctx!.currentTime,.05);}
   private noise(duration:number,volume:number,cutoff:number,loop=false){
     if(!this.ctx||!this.master)return;
     const c=this.ctx,b=c.createBuffer(1,Math.floor(c.sampleRate*duration),c.sampleRate),data=b.getChannelData(0);

@@ -53,6 +53,8 @@ try {
   const size = shell('wm', 'size').match(/\d+/g).map(Number).sort((a, b) => b - a); // The page rounds to whole CSS pixels.
   for (const i of [0, 1]) assert.ok(Math.abs(size[i] - screen[i] * screen[2]) < 4, `fills the screen: ${size} ${screen}`);
   shot('18-apk-menu');
+  // Back leaves Settings for the main menu, and only there leaves the game.
+  await tap('#open-settings'); await until(`${S}.screen==='settings'`); shell('input', 'keyevent', 'KEYCODE_BACK'); await until(`${S}.screen==='home'`); assert.match(focused(), /longrange/); await tap('#open-training'); await until(`${S}.screen==='training'`);
   await js(`(()=>{window.L=[];for(const t of ['pointerdown','pointerup','pointercancel','blur','lostpointercapture'])addEventListener(t,e=>L.push(t+' '+(e.target.id||'')+' '+Math.round(e.clientX)+' '+Math.round(e.timeStamp)),true)})()`);
   await js(`document.querySelector('#spread').click()`); await js(`(()=>{const e=document.querySelector('#wind-mode');e.value='steady';e.dispatchEvent(new Event('change'))})()`); // This test needs an exact hit.
   await tap('#begin'); await until(`!${S}.paused`); await tap('#touch-next'); await until(`${S}.selected===1&&!!${S}.solution`);

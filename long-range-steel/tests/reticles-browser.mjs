@@ -1,4 +1,5 @@
 import {chromium} from '@playwright/test';
+import { off, training } from './menu.mjs';
 import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
 const browser=await chromium.launch({headless:true,channel:process.env.BROWSER_CHANNEL||'msedge',args:['--enable-webgl','--enable-unsafe-swiftshader']});
@@ -8,7 +9,7 @@ await page.addInitScript(()=>{HTMLElement.prototype.requestPointerLock=()=>Promi
 const ready=()=>page.waitForFunction(()=>window.__steel?.state().ready&&window.__steel.state().solution,{}, {timeout:60000});
 const state=()=>page.evaluate(()=>window.__steel.state());
 try{
-  await page.goto((process.env.TEST_URL||'http://127.0.0.1:5173')+'/?test=1&map=desert');await ready();await page.locator('#sway').uncheck();await page.locator('#spread').uncheck();await page.locator('#wind-mode').selectOption('steady');
+  await page.goto((process.env.TEST_URL||'http://127.0.0.1:5173')+'/?test=1&map=desert');await ready();await training(page);await off(page,'sway','spread');await page.locator('#wind-mode').selectOption('steady');
   const previews=new Set();
   for(const [id,brand] of [['vortex-ebr-7c','Vortex'],['leupold-pr2','Leupold'],['athlon-aprs6','Athlon'],['nightforce-mil-r','Nightforce']]){
     await page.locator('#equipment-button').click();
@@ -33,7 +34,7 @@ try{
     const before=(await state()).hits;
     await page.keyboard.press('KeyF');await page.waitForFunction(n=>window.__steel.state().hits===n+1,before);
     await page.waitForFunction(()=>window.__steel.state().flightCount===0&&document.getElementById('shot-status').textContent==='READY');
-    await page.keyboard.press('Escape');await page.reload();await ready();
+    await page.keyboard.press('Escape');await page.reload();await ready();await training(page);
     assert.equal((await state()).loadout.reticle,id,'active choice persists');
     await page.locator('#equipment-button').click();
     const values=await page.locator('#saved-select option').allTextContents();assert.ok(values.some(v=>v==='Saved '+id));

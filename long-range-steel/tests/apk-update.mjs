@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { join, resolve } from 'node:path';
 
@@ -12,7 +12,7 @@ const adb = (...args) => execFileSync(program, ['-s', serial, ...args]).toString
 const folder = resolve('../.local~/update-test'), base = `http://10.0.2.2:${port}`; // The emulator's name for this PC.
 mkdirSync(folder, { recursive: true });
 const build = version => { const file = join(folder, version + '.apk'); execFileSync(process.execPath, ['android/build.mjs'], { env: { ...process.env, TEST_RELEASES: base + '/releases', TEST_APK: file, TEST_VERSION: String(version) } }); return file; };
-const files = [build(20000001), build(20000002)], newest = readFileSync(files[1]);
+const files = [build(20000001), build(20000002), build(20000003)]; let newest = readFileSync(files[1]), offered = 20000002;
 
 let damaged = true, missing = true, identified = false;
 const server = createServer((q, a) => {
@@ -20,7 +20,7 @@ const server = createServer((q, a) => {
   if (q.url === '/file') { a.end(newest); return; }
   if (missing) { a.writeHead(404).end(); return; }
   if (q.url === '/asset') { a.writeHead(302, { Location: base + '/file' }).end(); return; }
-  a.end(JSON.stringify({ tag_name: 'v1.0.20000002', assets: [{ name: 'LongRangeSteel.apk', url: base + '/asset', digest: 'sha256:' + (damaged ? '0'.repeat(64) : createHash('sha256').update(newest).digest('hex')) }] }));
+  a.end(JSON.stringify({ tag_name: 'v1.0.' + offered, assets: [{ name: 'LongRangeSteel.apk', url: base + '/asset', digest: 'sha256:' + (damaged ? '0'.repeat(64) : createHash('sha256').update(newest).digest('hex')) }] }));
 }).listen(port, '127.0.0.1');
 
 let socket, next = 0;
@@ -54,10 +54,12 @@ try {
   damaged = false; await js(`document.querySelector('#update-check').click()`); await until(`document.querySelector('#app-update summary').textContent==='UPDATE READY · 1.0.20000002'`);
   assert.equal(identified, false, 'nothing identifies the player');
 
+  assert.equal(installed(), '20000001', 'not without permission');
   // Without permission nothing installs; INSTALL NOW opens Android's own switch for it.
   home(); await wait(2500); assert.equal(installed(), '20000001'); await start();
   await js(`document.querySelector('#update-install').click()`); let top = ''; for (let i = 0; i < 30 && !/settings/i.test(top); i++) { await wait(300); top = shell('dumpsys', 'activity', 'activities').match(/topResumedActivity=.*/)?.[0] || ''; } assert.match(top, /settings/i);
-  shell('appops', 'set', app, 'REQUEST_INSTALL_PACKAGES', 'allow'); await start();
+  // Past the main menu, the update waits.
+  await js(`document.querySelector('#open-training').click()`); shell('appops', 'set', app, 'REQUEST_INSTALL_PACKAGES', 'allow'); await start(); await wait(4500); assert.equal(installed(), '20000001', 'not in the middle of something');
   // A session with shots is left alone; without one, leaving the game is enough.
   await js(`LongRangeApp.busy(true)`); home(); await wait(3000); assert.equal(installed(), '20000001', 'not during a session'); await start();
   await js(`(()=>{const e=document.querySelector('#wind-variation');e.value='40';e.dispatchEvent(new Event('change'));LongRangeApp.busy(false)})()`); await wait(1500);
@@ -66,5 +68,12 @@ try {
   await start(); assert.equal(await js(`document.querySelector('#app-update summary').textContent`), 'APP UPDATES · 1.0.20000002');
   assert.equal(await js(`document.querySelector('#wind-variation').value`), '40', 'settings kept');
   await message('Up to date');
-  console.log(JSON.stringify({ passed: true, checks: ['no release', 'damaged download refused', 'nothing identifies the player', 'permission needed', 'waits for the session', 'updates on leaving', 'settings kept'] }));
+  // A newer version found while the game opens is installed on the main menu, without a tap.
+  await wait(35000); // Android asks the player about a second silent update within half a minute.
+  newest = readFileSync(files[2]); offered = 20000003; shell('am', 'force-stop', app); shell('am', 'start', '-W', '-n', `${app}/.MainActivity`);
+  await connect(); await until(`!document.querySelector('#updating').classList.contains('hidden')`); writeFileSync('screenshots/37-apk-updating.png', execFileSync(program, ['-s', serial, 'exec-out', 'screencap', '-p'], { maxBuffer: 1 << 26 }));
+  for (let i = 0; i < 60 && installed() !== '20000003'; i++) await wait(500); assert.equal(installed(), '20000003', 'updated on opening');
+  await start(); assert.equal(await js(`document.querySelector('#updating').classList.contains('hidden')`), true);
+  await message('Up to date'); assert.equal(await js(`document.querySelector('#wind-variation').value`), '40', 'settings kept again');
+  console.log(JSON.stringify({ passed: true, checks: ['no release', 'damaged download refused', 'nothing identifies the player', 'permission needed', 'waits for the session', 'updates on leaving', 'updates on opening', 'settings kept'] }));
 } finally { socket?.close(); server.close(); server.closeAllConnections(); }

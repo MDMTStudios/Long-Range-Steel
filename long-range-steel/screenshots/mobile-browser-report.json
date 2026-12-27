@@ -2,8 +2,8 @@
   "passed": true,
   "screens": [
     "portrait",
-    "landscape",
     "small-landscape",
+    "landscape",
     "common-landscape",
     "small-portrait"
   ],

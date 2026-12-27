@@ -1,4 +1,5 @@
 import {chromium} from '@playwright/test';
+import { off, training } from './menu.mjs';
 import assert from 'node:assert/strict';
 import {writeFile,mkdir} from 'node:fs/promises';
 
@@ -14,7 +15,7 @@ const open=async()=>{await page.keyboard.press('Escape');await page.locator('#eq
 await mkdir('screenshots',{recursive:true});
 try {
   await page.goto((process.env.TEST_URL||'http://127.0.0.1:5173')+'/?test=1&map=desert');await ready();
-  await page.locator('#sway').uncheck();await page.locator('#spread').uncheck();await page.locator('#wind-mode').selectOption('steady');await page.locator('#equipment-button').click();
+  await training(page);await off(page,'sway','spread');await page.locator('#wind-mode').selectOption('steady');await page.locator('#equipment-button').click();
   await page.locator('#rifle-select').selectOption('precision-chassis');await page.locator('#cartridge-select').selectOption('65-140');
   await page.locator('#profile-bc').fill('0');await page.locator('#apply-loadout').click();
   assert.match(await page.locator('#equipment-message').innerText(),/coefficient must/);assert.equal((await state()).loadout.profile.bc,.263);
@@ -49,8 +50,8 @@ try {
   await page.locator('#equipment-close').click();await page.locator('#begin').click();await finish();assert.ok((await state()).hitPlates.includes(4));assert.equal((await state()).effectCount,0);
   await page.keyboard.press('KeyV');await page.screenshot({path:'screenshots/08-turrets-and-review.png'});
   await open();await page.locator('#saved-select').selectOption('0');assert.equal(await page.locator('#profile-name').inputValue(),'My custom .308');await page.locator('#apply-loadout').click();await page.locator('#equipment-dialog').waitFor({state:'hidden'});
-  await page.reload();await ready();s=await state();assert.equal(s.loadout.profile.name,'My custom .308');assert.equal(s.loadout.rifleId,'precision-chassis');
-  await page.locator('#tracer').uncheck();await page.locator('#vapor').uncheck();await page.locator('#begin').click();await page.keyboard.press('KeyF');await page.waitForFunction(()=>window.__steel.state().shots===1);assert.equal((await state()).effectCount,0);await finish();
+  await page.reload();await ready();await training(page);s=await state();assert.equal(s.loadout.profile.name,'My custom .308');assert.equal(s.loadout.rifleId,'precision-chassis');
+  await off(page,'tracer','vapor');await page.locator('#begin').click();await page.keyboard.press('KeyF');await page.waitForFunction(()=>window.__steel.state().shots===1);assert.equal((await state()).effectCount,0);await finish();
   // An own rifle: name, the bullet's numbers and its own drag curve from a file; a curve that is too short is refused.
   await page.keyboard.press('Escape');await page.locator('#equipment-button').click();await page.locator('#rifle-select').selectOption('own');assert.equal(await page.locator('#cartridge-select').inputValue(),'custom');
   await page.locator('#rifle-name').fill('Old <b>Faithful');await page.locator('#profile-name').fill('My 175 load');
@@ -66,7 +67,7 @@ try {
   await page.locator('#begin').click();await page.keyboard.press('Digit3');await ready();await page.waitForFunction(()=>window.__steel.state().odds!==undefined);
   await page.evaluate(()=>{const s=window.__steel.state();window.__steel.setAim({...window.__steel.sightAt(2),elevation:Math.round(s.solution.elevation*10)/10,windage:Math.round(s.solution.windage*10)/10});});
   const before=(await state()).hits;await page.waitForTimeout(1500);await page.keyboard.press('KeyF');await page.waitForFunction(n=>window.__steel.state().hits===n+1,before,{timeout:20000});await finish();
-  await page.reload();await ready();s=await state();assert.equal(s.loadout.rifleId,'own');assert.equal(s.loadout.profile.drag[3].cd,.4);await page.locator('#begin').click();
+  await page.reload();await ready();s=await state();assert.equal(s.loadout.rifleId,'own');assert.equal(s.loadout.profile.drag[3].cd,.4);await training(page);await page.locator('#begin').click();
   await page.setViewportSize({width:860,height:900});await page.keyboard.press('Escape');await page.locator('#equipment-button').click();await page.screenshot({path:'screenshots/09-compact-workbench.png'});
   assert.equal(await page.locator('#equipment-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
   assert.deepEqual(errors,[]);

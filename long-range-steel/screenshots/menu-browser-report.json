@@ -1,0 +1,24 @@
+{
+  "passed": true,
+  "pixelRatio": {
+    "low": 1.05,
+    "medium": 1.4000000000000001,
+    "high": 2,
+    "auto": 1.75
+  },
+  "checks": [
+    "three choices",
+    "keyboard",
+    "Escape",
+    "six settings pages",
+    "workbench",
+    "quality",
+    "shadows",
+    "volume",
+    "session kept",
+    "range change",
+    "saved",
+    "older settings"
+  ],
+  "errors": []
+}
