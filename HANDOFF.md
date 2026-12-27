@@ -25,6 +25,7 @@ Updated 2026-12-27 by Claude Opus 5.6. Read this first, then `ASSESSMENT AND ROA
 | `.local~\deps\` | copies of `package.json` and `package-lock.json`, and the real `node_modules` |
 | `long-range-steel\node_modules` | a link (junction) to it. Nextcloud does not follow it |
 | `.local~\signing\` | **keep:** the APK signing key and its password. Without it, updates need an uninstall first, which loses saved settings. Not synced, so not backed up |
+| `.local~\git\` | **keep:** the git data; the small `.git` file in the project root points to it. Commits use GitHub's no-reply address |
 | `.local~\apk\` | APK build files; disposable |
 | `.local~\dist\` | build output |
 | `.local~\baseline-run\`, `after\`, `codex-check\` | today's test logs, screenshots and the comparison with Codex's code; disposable |
