@@ -5,7 +5,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { BallisticsAdapter, DEFAULT_CONDITIONS, atZ, type Aim } from '../src/ballistics';
 import { DEFAULT_OPTIONS } from '../src/effects';
-import { DEFAULT_PROFILE } from '../src/profiles';
+import { validateProfile } from '../src/profiles';
+import { MISSION_PROFILE as DEFAULT_PROFILE, POWER, reticleMarks, scopeField, scopeZoom } from '../src/mission/rifle';
+import { scopeFov } from '../src/ballistics';
 import { makeRide, type Level } from '../src/mission/ride';
 import { BODY, bodyHit, cabinEye, cabinVelocity, feetAt, flight, leadAim, passes, segmentDistance, trackVelocity, type World } from '../src/mission/shot';
 
@@ -81,11 +83,12 @@ test('leading: the needed lead is the man\'s speed less the cabin\'s; the solved
     // Aimed straight at him: the miss is the difference of the two speeds across the line of sight, times the flight.
     const direct: Aim = { yaw: Math.atan2(f.x - eye.x, -(f.z - eye.z)), pitch: Math.atan2(f.y + height - eye.y, range), elevation: 0, windage: 0 };
     const miss = passes(await fly(direct), k, at, eye, height), v = trackVelocity(k), across = (u: { x: number; z: number }) => u.x * Math.cos(direct.yaw) + u.z * Math.sin(direct.yaw);
-    // The bullet keeps the share of the cabin's speed that its slowing leaves it: the mean of 1 and the remaining velocity is close enough over 0.1 s.
-    const expected = (across({ x: 3, z: 0 }) - across(v)) * miss.t;
-    assert.ok(Math.abs(miss.right - expected) < .012 + Math.abs(expected) * .04, `${k.id}: ${miss.right} against ${expected}`);
+    // Of the cabin's speed the bullet keeps distance / muzzle velocity (the lag rule); the man walks for the whole flight.
+    const g = feetAt(k, at + miss.t * 1000), far = Math.hypot(g.x - eye.x, g.y + height - eye.y, g.z - eye.z), v0 = DEFAULT_PROFILE.fps * .3048;
+    const expected = across({ x: 3, z: 0 }) * far / v0 - across(v) * miss.t;
+    assert.ok(Math.abs(miss.right - expected) < .006 + Math.abs(expected) * .02, `${k.id}: ${miss.right} against ${expected}`);
     const aim = await leadAim(fly, k, at, eye), hit = bodyHit(await fly(aim), k, at);
-    assert.ok(hit, `${k.id} is hit`); const g = feetAt(k, at + hit.t * 1000); assert.ok(Math.abs(hit.y - g.y - height) < .08, `${k.id} in the chest`);
+    assert.ok(hit, `${k.id} is hit`); const h = feetAt(k, at + hit.t * 1000); assert.ok(Math.abs(hit.y - h.y - height) < .08, `${k.id} in the chest`);
     if (Math.abs(expected) > BODY.radius + .03) assert.equal(bodyHit(await fly(direct), k, at), undefined, `${k.id}: without lead, a miss`);
   }
 });
@@ -96,4 +99,19 @@ test('a bullet that arrives after he is gone, or after a wall, hits nobody', { s
   const path = await fly(await leadAim(fly, k, at, eye)), free = bodyHit(path, k, at, Infinity, Infinity)!;
   assert.ok(free.t > .05, 'the flight takes longer than the time left'); assert.equal(bodyHit(path, k, at), undefined);
   assert.equal(bodyHit(path, k, at, free.t - .01, Infinity), undefined);
+});
+
+test('the issued rifle and its 1-8x scope', async () => {
+  assert.deepEqual(validateProfile(DEFAULT_PROFILE), []); assert.equal(DEFAULT_PROFILE.fps, 2550); assert.equal(DEFAULT_PROFILE.weightGrains, 77); assert.equal(DEFAULT_PROFILE.diameterInches, .224);
+  // Trijicon VCOG 1-8x28: 109.2 ft at 1x and 13.1 ft at 8x, at 100 yards.
+  const feet = (power: number) => 600 * Math.tan(scopeField(power) / 2);
+  assert.ok(Math.abs(feet(1) - 109.2) < 1e-9); assert.ok(Math.abs(feet(8) - 13.1) < 1e-9); assert.ok(feet(4) < feet(1) / 3 && feet(4) > feet(8) * 1.9); assert.deepEqual([...POWER], [1, 8]);
+  // The eyepiece circle shows exactly that field.
+  for (const power of [1, 3, 8]) for (const fill of [.6, .94]) assert.ok(Math.abs(Math.tan(scopeFov(scopeZoom(power, fill)) / 2) * fill - Math.tan(scopeField(power) / 2)) < 1e-12);
+  assert.ok(reticleMarks().some(m => m.kind === 'dot' && m.x === 0 && m.y === 0));
+  // Sighted in at 100 yards: on the line of sight there, 2.6 in low at the muzzle, and within 4 cm of it from 14 to 89 m.
+  await adapter.init(); const path = await adapter.trajectory(calm, straight, 150), at = (m: number) => atZ(path, -m)!.y - 1.6;
+  assert.ok(Math.abs(at(91.44)) < .002, `zero: ${at(91.44)}`); assert.ok(Math.abs(path[0].y - 1.6 + 2.6 * .0254) < 1e-6);
+  for (const m of [14, 40, 89]) assert.ok(at(m) < .002 && at(m) > -.06, `${m} m: ${at(m)}`);
+  assert.ok(Math.abs(path[0].velocity - 2550 * .3048) < .5);
 });

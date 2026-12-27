@@ -37,3 +37,5 @@ The procedural MIL-XT-style renderer uses published numerical subtensions; outer
 ## Campaign: Ferry Nine
 
 Story, mission design, the harbor scene, the cabin, boat, service car, the two animated figures, their textures and the coast picture were generated with GPT for Daniel (2026-12-27) and copied from his `C:\DonkeyCAM\output\pdf\Ferry-Nine\HD`. They are not in this repository.
+
+The mission's rifle data: Sierra Bullets (#9377 ballistic coefficients); Trijicon VCOG 1-8x28 field of view as listed by Brownells and T.REX ARMS. Trijicon and Sierra are their owners' names; the reticle drawing is original and its sizes are not the maker's.

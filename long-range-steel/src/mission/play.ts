@@ -2,17 +2,16 @@
 // The rules are in ride.ts and the bullet in shot.ts; this file draws them and takes the player's input.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { eyepieceZoom, scopeFov, type Aim, type BallisticsAdapter, type Conditions, type Sample, type Vec } from '../ballistics';
+import { scopeFov, type Aim, type BallisticsAdapter, type Conditions, type Sample, type Vec } from '../ballistics';
 import { NO_DRAW, drawShot, wobble, type Spread } from '../dispersion';
-import { drawReticle } from '../reticles';
-import type { ReticleId } from '../profiles';
+import { POWER as ZOOM, drawMissionReticle, scopeZoom } from './rifle';
 import type { RangeAudio } from '../audio';
 import { makeRide, type Level, type RideEvent, type RideState } from './ride';
 import { bodyHit, cabinEye, feetAt, flight, leadAim, type Track, type World } from './shot';
 
 export interface MissionHost {
-  adapter: BallisticsAdapter; conditions: Conditions; reticle: ReticleId; audio: RangeAudio;
-  /** Seconds to work the bolt. */
+  adapter: BallisticsAdapter; conditions: Conditions; audio: RangeAudio;
+  /** Seconds until the next shot can go. */
   cycleTime: number;
   /** The player's unsteadiness, mil; 0 for none. */
   wobbleMil: number;
@@ -25,7 +24,7 @@ export interface MissionHost {
   onLeave(): void;
 }
 interface Story { intro: string; won: string[]; failed: string }
-const SUN = new THREE.Vector3(-.78, .87, .48).normalize(), ZOOM: [number, number] = [5, 25];
+const SUN = new THREE.Vector3(-.78, .87, .48).normalize();
 /** Falls by where the bullet came from, seen from the man: front, behind, his left, his right. */
 const FALLS = { front: ['Fall02_Backward', 'Fall07_SeatedDrop', 'Fall09_ProtectiveCurl'], behind: ['Fall01_Forward', 'Fall05_KneesFirst', 'Fall11_HandsFirst', 'Fall08_Stumble'], left: ['Fall04_RightSide', 'Fall10_Spiral', 'Fall12_SideFold'], right: ['Fall03_LeftSide', 'Fall06_TurnAway'] };
 const clock = (ms: number) => { const s = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -102,7 +101,7 @@ export async function playMission(root: HTMLElement, base: string, host: Mission
 
   function size() { const w = root.clientWidth || innerWidth, h = root.clientHeight || innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; opticKey = ''; }
   const eyepieceRadius = () => { const w = innerWidth, h = innerHeight; return Math.max(40, !host.touch ? Math.min(h * .405, w * .34) : w > h ? Math.min(h * .47, w / 2 - 130) : Math.min(h * .3, w * .47)); };
-  const viewZoom = () => eyepieceZoom(power, 2 * eyepieceRadius() / innerHeight);
+  const viewZoom = () => scopeZoom(power, 2 * eyepieceRadius() / innerHeight);
   const fov = () => scoped ? scopeFov(viewZoom()) : camera.aspect < 1 ? 62 * Math.PI / 180 : (world.defaultVerticalFov ?? 48) * Math.PI / 180;
   let opticKey = '';
   function drawOptic() {
@@ -113,7 +112,7 @@ export async function playMission(root: HTMLElement, base: string, host: Mission
     const cx = w / 2, cy = h / 2, r = eyepieceRadius();
     ctx.fillStyle = '#080d0d'; ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.arc(cx, cy, r, 0, Math.PI * 2, true); ctx.fill('evenodd');
     ctx.strokeStyle = '#313d38'; ctx.lineWidth = 12; ctx.beginPath(); ctx.arc(cx, cy, r + 7, 0, Math.PI * 2); ctx.stroke();
-    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r - 1, 0, Math.PI * 2); ctx.clip(); drawReticle(ctx, host.reticle, cx, cy, h, viewZoom());
+    ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, r - 1, 0, Math.PI * 2); ctx.clip(); drawMissionReticle(ctx, cx, cy, h, viewZoom());
     const edge = ctx.createRadialGradient(cx, cy, r * .72, cx, cy, r); edge.addColorStop(0, 'transparent'); edge.addColorStop(1, '#08130b66'); ctx.fillStyle = edge; ctx.fillRect(0, 0, w, h); ctx.restore();
     ctx.fillStyle = '#b9c4b4'; ctx.font = '11px monospace'; ctx.textAlign = 'center'; ctx.fillText(`${power.toFixed(power % 1 ? 1 : 0)}×`, cx, cy + r + 30);
   }
@@ -140,7 +139,7 @@ export async function playMission(root: HTMLElement, base: string, host: Mission
   }
   async function fire() {
     if (paused || busy || !riding || state.status !== 'riding' || (seconds - lastFire < host.cycleTime && !frozen)) return;
-    busy = true; lastFire = seconds; shots++; recoil = 1; host.audio.fire(); setTimeout(() => { if (alive) host.audio.bolt(); }, 420);
+    busy = true; lastFire = seconds; shots++; recoil = 1; host.audio.fire();
     const fireMs = ms, h = hold(), draw = host.spread && !steady ? drawShot(seed, shots, host.spread) : NO_DRAW;
     const aim: Aim = { yaw: yaw + h.yaw + draw.yaw, pitch: pitch + h.pitch + draw.pitch, elevation: 0, windage: 0 };
     try {
@@ -196,8 +195,8 @@ export async function playMission(root: HTMLElement, base: string, host: Mission
     for (const p of puffs.splice(0)) scene.remove(p.sprite);
     riding = true; el(root, 'mission-hud').classList.remove('hidden'); el(root, 'mission-touch').classList.toggle('hidden', !host.touch); note('The doors close. Three minutes to the upper station.', 5); resume();
   }
-  const controls = host.touch ? 'Drag to aim. SCOPE raises the rifle, − and + change its power, FIRE shoots.' : 'Mouse to aim, left button to fire, right button or Q for the scope, wheel for its power, Esc to pause.';
-  const briefing = () => showPanel('Dead Air', [story.intro, 'Seven patrolmen show themselves along the ride, each for a few seconds. They are optional, and only the first shot at each counts. Captain Sorn appears at the upper station five seconds before the doors open: he carries the radio case. Miss him, or let him pass, and the mission fails.', 'The cabin moves at 3 metres a second, and the bullet carries that speed with it. Lead accordingly.', controls], ['BOARD THE GONDOLA', begin], ['MAIN MENU', () => leave()]);
+  const controls = host.touch ? 'Drag to aim. SCOPE raises the rifle, − and + change its power, FIRE shoots.' : 'Mouse to aim, left button to fire, right button or Q for the scope, wheel for its power (1 to 8), Esc to pause.';
+  const briefing = () => showPanel('Dead Air', [story.intro, 'Seven patrolmen show themselves along the ride, each for a few seconds. They are optional, and only the first shot at each counts. Captain Sorn appears at the upper station five seconds before the doors open: he carries the radio case. Miss him, or let him pass, and the mission fails.', 'You carry a 14.5-inch AR-15 loaded with 77 grain Sierra MatchKing at 2,550 feet a second, under a Trijicon 1-8×, zeroed at 100 yards. The cabin moves at 3 metres a second, and the bullet carries that speed with it. Lead accordingly.', controls], ['BOARD THE GONDOLA', begin], ['MAIN MENU', () => leave()]);
   function pause() { if (!riding || paused) return; showPanel('Paused', [`${clock(level.durationMs - ms)} to the upper station.`], ['RESUME', resume], ['START AGAIN', begin], ['LEAVE THE MISSION', () => leave()]); }
   function finish() {
     riding = false; const won = state.status === 'won', first = state.optionalHits, result = { won, firstShot: first };
@@ -221,7 +220,7 @@ export async function playMission(root: HTMLElement, base: string, host: Mission
   }, { capture: true });
   const fingers = new Map<number, { x: number; y: number }>();
   listen(canvas, 'pointerdown', (e: PointerEvent) => { if (e.pointerType !== 'touch') return; e.preventDefault(); canvas.setPointerCapture(e.pointerId); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); });
-  listen(canvas, 'pointermove', (e: PointerEvent) => { const last = fingers.get(e.pointerId); if (!last) return; if (!paused && fingers.size === 1) turn(-(e.clientX - last.x), -(e.clientY - last.y)); last.x = e.clientX; last.y = e.clientY; });
+  listen(canvas, 'pointermove', (e: PointerEvent) => { const last = fingers.get(e.pointerId); if (!last) return; if (!paused && fingers.size === 1) turn(e.clientX - last.x, e.clientY - last.y); last.x = e.clientX; last.y = e.clientY; });
   for (const type of ['pointerup', 'pointercancel']) listen(canvas, type, (e: PointerEvent) => fingers.delete(e.pointerId));
   el(root, 'mission-fire').onpointerdown = e => { e.preventDefault(); void fire(); };
   // On the press, not the click: a thumb already resting on the picture must not hold these back.
@@ -243,7 +242,7 @@ export async function playMission(root: HTMLElement, base: string, host: Mission
     recoil *= Math.exp(-dt * 9);
     const eye = cabinEye(world, ms), h = hold();
     cabin.position.set(eye.x, eye.y, eye.z); camera.position.set(eye.x, eye.y, eye.z);
-    camera.rotation.set(pitch + h.pitch + recoil * (scoped ? .004 : .012), -(yaw + h.yaw), 0, 'YXZ'); camera.fov = fov() * 180 / Math.PI; camera.updateProjectionMatrix();
+    camera.rotation.set(pitch + h.pitch + recoil * (scoped ? .002 : .006), -(yaw + h.yaw), 0, 'YXZ'); camera.fov = fov() * 180 / Math.PI; camera.updateProjectionMatrix();
     scene.getObjectByName('backdrop')!.position.set(eye.x, 160, eye.z);
     sun.target.position.set(eye.x + 25, eye.y - 25, eye.z - 45); sun.position.copy(sun.target.position).addScaledVector(SUN, 300);
     place();

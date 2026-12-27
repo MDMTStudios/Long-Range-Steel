@@ -27,7 +27,7 @@ try {
   await page.keyboard.press('Escape'); await panel('Paused'); const held = (await state()).ms; await page.waitForTimeout(300); assert.equal((await state()).ms, held, 'paused'); await button('RESUME');
   let s;
   for (const [id, at] of [['S1', 13500], ['S2', 34000], ['S3', 53000], ['S4', 72000], ['S5', 91000], ['S6', 110800], ['S7', 132800], ['P1', 176000]]) {
-    await page.evaluate(async ([id, at]) => { const m = window.__mission; m.steady(); m.seek(at); m.freeze(); await m.aimAt(id); m.scope(true); }, [id, at]);
+    await page.evaluate(async ([id, at]) => { const m = window.__mission; m.steady(); m.seek(at); m.freeze(); await m.aimAt(id); m.scope(true); m.zoom(id === 'S1' ? 1 : id === 'S3' ? 8 : 4); }, [id, at]);
     await page.waitForTimeout(120); await page.screenshot({ path: `${shots}02-${id}-scope.png` }); await page.evaluate(() => window.__mission.scope(false));
     s = await shoot(id, at); assert.equal(s.lastShot.hit, id, `${id} is hit`); assert.equal(s.results[id], 'hit');
     await page.waitForFunction(id => window.__mission.state().down.includes(id), id); await page.waitForTimeout(700); await page.screenshot({ path: `${shots}03-${id}-down.png` });
@@ -52,11 +52,11 @@ try {
   await phone.goto(base); await phone.waitForFunction(() => window.__steel?.state().ready, {}, { timeout: 60000 });
   await phone.locator('#open-campaign').tap(); await phone.locator('#campaign-start').tap(); await phone.waitForFunction(() => window.__mission?.state().panel === 'Dead Air', {}, { timeout: 90000 });
   await phone.locator('#mission-buttons button').first().tap(); await phone.waitForFunction(() => window.__mission.state().riding && !window.__mission.state().paused);
-  await phone.locator('#mission-scope').tap(); await phone.locator('#mission-in').tap(); let p = await phone.evaluate(() => window.__mission.state()); assert.equal(p.scoped, true); assert.ok(p.power > 5);
+  await phone.locator('#mission-scope').tap(); await phone.locator('#mission-in').tap(); let p = await phone.evaluate(() => window.__mission.state()); assert.equal(p.scoped, true); assert.ok(p.power > 1 && p.power <= 8);
   await phone.locator('#mission-fire').tap(); await phone.waitForFunction(() => window.__mission.state().shots === 1);
   const y = p.yaw; await phone.touchscreen.tap(300, 150); const cdp = await phone.context().newCDPSession(phone);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 300, y: 150 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 360, y: 150 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  assert.ok((await phone.evaluate(() => window.__mission.state().yaw)) < y, 'dragging right brings the view left, like dragging a picture');
+  assert.ok((await phone.evaluate(() => window.__mission.state().yaw)) > y, 'dragging right turns the rifle right');
   await phone.screenshot({ path: shots + '06-phone.png' }); await phone.locator('#mission-pause').tap(); await phone.waitForFunction(() => window.__mission.state().panel === 'Paused');
   assert.deepEqual(errors, []);
   console.log('mission browser test passed');

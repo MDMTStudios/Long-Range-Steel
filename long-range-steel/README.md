@@ -88,9 +88,10 @@ node tests/apk-update.mjs                 # a real self-update on a running emul
 **Ferry Nine**, mission 1, *Dead Air*: a three-minute gondola ride above a harbor. Seven patrolmen show themselves for two to four seconds each (optional; only the first shot at each counts) and Captain Sorn appears at the upper station (miss him, or let him pass, and the mission fails). Story, scene, figures, timing and rules were made with GPT; the play, the bullet and the tests are in `src/mission/`.
 
 - The targets are people. That is Daniel's decision of 2026-12-27 for the campaign; Training stays steel.
+- **The rifle is issued** (Daniel, 2026-12-27): a 14.5-inch AR-15, 77 gr Sierra MatchKing at 2,550 fps, a Trijicon 1-8x, zeroed at 100 yards, self-loading. Its numbers and their sources are in `src/mission/rifle.ts`. The reticle is a red segmented circle with a centre dot and mil marks; its sizes are this project's own, because no manufacturer's sheet was found.
 - The bullet is flown by the same adapter as on the range, from a cabin moving at 3 m/s: it keeps the cabin's speed, so a shot needs lead for the cabin and for the man's walk. Distances are 14 to 89 m.
 - The campaign's files (about 14 MB) live in `public/campaign/`, which git ignores, and `android/build.mjs` leaves them out of the app unless `LRS_CAMPAIGN=1` is set. Without them the mission says so and returns to the menu. Missions 2 to 10 have a story only.
-- Desktop: mouse to aim, left button to fire, right button or Q for the scope, wheel for its power, Esc to pause. Phone: drag to aim, SCOPE, − / +, FIRE.
+- Desktop: mouse to aim, left button to fire, right button or Q for the scope, wheel for its power, Esc to pause. Phone: drag to aim (left is left, right is right), SCOPE, − / +, FIRE.
 
 ## Equipment
 
