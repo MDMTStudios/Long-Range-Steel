@@ -1,6 +1,6 @@
 # Reticle dimensions and reference editions
 
-The game now includes seven reticles. All are drawn in milliradians and rendered as first focal plane overlays: the angular spacing remains constant from 4× through 25×. Changing a reticle does not change shot physics. Branded drawings use the published dimensions below, with original vector artwork. Undimensioned details, placement of labels, fonts and outer-post tapers are approximated; these are not manufacturer-provided or endorsed reticle assets.
+The game now includes seven reticles. All are drawn in milliradians and rendered as first focal plane overlays: the angular spacing remains constant from 5× through 25×. Changing a reticle does not change shot physics. Branded drawings use the published dimensions below, with original vector artwork. Undimensioned details, placement of labels, fonts and outer-post tapers are approximated; these are not manufacturer-provided or endorsed reticle assets.
 
 ## Vortex EBR-7C MRAD
 

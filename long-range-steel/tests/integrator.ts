@@ -6,8 +6,8 @@ import { DEFAULT_PROFILE } from '../src/profiles.ts';
  * with the package: 3D RK4, drag looked up at every stage, Coriolis as -2 omega x v.
  * Standard sea-level air. Feet and seconds; x downrange, y up, z right.
  */
-export function integrate(o: { elevation: number; feet: number; windRightFps?: number | ((feet: number, seconds: number) => number); latitudeDeg?: number; bearingDeg?: number }) {
-  const { fps, bc, sightInches } = DEFAULT_PROFILE, table = DragTables.G7;
+export function integrate(o: { elevation: number; feet: number; windRightFps?: number | ((feet: number, seconds: number) => number); latitudeDeg?: number; bearingDeg?: number; bc?: number; table?: readonly { Mach: number; CD: number }[] }) {
+  const { fps, sightInches } = DEFAULT_PROFILE, bc = o.bc ?? DEFAULT_PROFILE.bc, table = o.table ?? DragTables.G7;
   const cd = (m: number) => {
     let i = 1;
     while (i < table.length - 1 && table[i].Mach < m) i++;

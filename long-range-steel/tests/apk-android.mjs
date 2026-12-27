@@ -69,6 +69,15 @@ try {
   assert.equal(await js(`${S}.paused`), true); assert.equal(await js(`${S}.hits`), 1);
   // Turning the phone keeps the session too.
   await turn('innerHeight>innerWidth'); assert.equal(await js(`${S}.hits`), 1);
+  // A drag curve from the phone's own files, through Android's file picker.
+  const curve = resolve('../.local~/lrs-test.drg'); writeFileSync(curve, 'CFM, Test bullet, 0.01134\n0.230 0\n0.230 0.8\n0.310 0.95\n0.400 1.05\n0.350 1.5\n0.300 2\n0.240 3\n');
+  adb('push', curve, '/sdcard/Download/lrs-test.drg'); shell('am', 'broadcast', '-a', 'android.intent.action.MEDIA_SCANNER_SCAN_FILE', '-d', 'file:///sdcard/Download/lrs-test.drg');
+  await js(`(()=>{document.querySelector('#equipment-button').click();const e=document.querySelector('#profile-dragModel');e.value='custom';e.dispatchEvent(new Event('change'));document.querySelector('#drag-file-button').scrollIntoView({block:'center'})})()`); await wait(300);
+  await tap('#drag-file-button'); const seen = () => { try { shell('uiautomator', 'dump', '/sdcard/ui.xml'); return shell('cat', '/sdcard/ui.xml'); } catch { return ''; } };
+  let place; for (let i = 0; i < 12 && !place; i++) { await wait(700); place = seen().match(/text="lrs-test\.drg"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/); }
+  assert.ok(place, 'the file shows in the picker'); shell('input', 'tap', String((+place[1] + +place[3]) / 2 | 0), String((+place[2] + +place[4]) / 2 | 0));
+  await until(`/^7 points/.test(document.querySelector('#drag-summary').textContent)`, 'curve read'); assert.equal(await js(`${S}.hits`), 1, 'the session is still there');
+  shell('rm', '/sdcard/Download/lrs-test.drg', '/sdcard/ui.xml'); shell('input', 'keyevent', 'KEYCODE_BACK'); await until(`!document.querySelector('dialog[open]')`, 'Back closes the workbench');
   // Back: play -> pause -> leave.
   await tap('#begin'); await until(`!${S}.paused`); shell('input', 'keyevent', 'KEYCODE_BACK'); await until(`${S}.paused`); assert.match(focused(), /longrange/);
   shell('input', 'keyevent', 'KEYCODE_BACK'); await wait(1500); assert.doesNotMatch(focused(), /longrange/);

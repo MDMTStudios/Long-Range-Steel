@@ -48,6 +48,15 @@ async function play(name, width, height, files, full) {
   const p = await phone(name, width, height), { page, state } = p, cx = width / 2, cy = height / 2;
   try {
     if (files) await p.shot(files[0]);
+    if (name === 'portrait') {
+      // An own rifle with its own drag curve fits the narrow workbench.
+      await p.tap('#equipment-button'); await page.locator('#rifle-select').selectOption('own'); await page.locator('#rifle-name').fill('Phone rifle');
+      await page.locator('#profile-dragModel').selectOption('custom'); await page.locator('#profile-drag').fill('Mach Cd\n0 0.230\n0.8 0.230\n0.95 0.310\n1.05 0.400\n1.5 0.350\n2 0.300\n3 0.240');
+      assert.match(await page.locator('#drag-summary').innerText(), /^7 points/); assert.equal(await page.locator('#equipment-dialog').evaluate(e => e.scrollWidth <= e.clientWidth), true, 'no sideways scrolling');
+      for (const q of ['#profile-drag', '#drag-file-button', '#profile-twistInches', '#profile-lengthInches']) { await page.locator(q).scrollIntoViewIfNeeded(); const b = await page.locator(q).boundingBox(); assert.ok(b.x >= 0 && b.x + b.width <= width && b.height >= 30, q); }
+      await page.locator('#profile-drag').scrollIntoViewIfNeeded(); await p.shot('31-phone-custom-rifle');
+      await page.locator('#apply-loadout').click(); await page.locator('#equipment-dialog').waitFor({ state: 'hidden' }); assert.equal((await state()).loadout.rifleName, 'Phone rifle');
+    }
     const [, beginY] = await p.at('#begin'); assert.ok(beginY < height - 20, `${name}: the start button shows without scrolling`);
     await p.tap('#begin'); await p.until(() => !window.__steel.state().paused);
     assert.equal((await state()).touch, true);
@@ -84,7 +93,9 @@ async function play(name, width, height, files, full) {
     // Choose 500 yd, dial the solution, hold steady with one thumb and fire with the other.
     await p.tap('#touch-next'); await p.until(() => window.__steel.state().selected === 1 && window.__steel.state().solution);
     await page.evaluate(() => { const s = window.__steel.state(), r = v => Math.round(v * 10) / 10; window.__steel.setAim({ ...window.__steel.sightAt(1), elevation: r(s.solution.elevation), windage: r(s.solution.windage) }); });
-    await p.shot(files[2]);
+    await page.evaluate(() => window.__steel.setEye({ x: 0, y: 0, back: 0 })); await page.waitForTimeout(150); await p.shot(files[2]);
+    const light = await page.evaluate(async png => { const i = new Image(); i.src = 'data:image/png;base64,' + png; await i.decode(); const c = document.createElement('canvas'); c.width = c.height = 1; const x = c.getContext('2d'), s = i.width / innerWidth; x.drawImage(i, i.width / 2 - 60 * s, i.height / 2 - 60 * s, 120 * s, 120 * s, 0, 0, 1, 1); return x.getImageData(0, 0, 1, 1).data[1]; }, (await page.screenshot()).toString('base64'));
+    assert.ok(light > 50, 'the scope shows a picture: ' + light); await page.evaluate(() => window.__steel.setEye());
     await p.down(1, await p.at('#touch-steady')); assert.equal((await state()).steady, true);
     await p.down(2, await p.at('#fire-button')); await p.up(2);
     await p.until(() => window.__steel.state().shots === 1); assert.equal((await state()).steady, true, 'still steady after firing');
@@ -113,6 +124,7 @@ try {
     (async () => {
       await play('portrait', 390, 844, ['15-phone-portrait-menu', '16-phone-portrait-range', '17-phone-portrait-scope'], false);
       await play('small-landscape', 667, 375, undefined, false);
+      await play('common-landscape', 800, 360, undefined, false);
       await play('small-portrait', 375, 667, undefined, false);
     })(),
   ]);

@@ -44,7 +44,7 @@ float standing(){
   float away=max(length(vPos.xz-cameraPosition.xz),1.),band=log2(away)*22.,row=floor(band);
   vec2 q=vec2(atan(vPos.x,-vPos.z)*exp2(row/22.)+row*7.31,(band-row)*.55);
   float px=length(gx.xz)+1e-4;
-  return textureGrad(detail,q/vec2(2.6,2.2),vec2(px/2.6,0.),vec2(0.,fwidth(band)*.25)).g*(1.-.55*(band-row));
+  return textureGrad(detail,q/vec2(2.6,2.2),vec2(px/2.6,0.),vec2(0.,fwidth(band)*.25)).g*(1.-.55*mix(.5,band-row,smoothstep(.1,.4,fwidth(band)))); // Where a row is taller than a pixel its shading would show as a stripe.
 }
 float bumps(vec2 p){return texture2D(detail,p/2.3).g*.05+texture2D(detail,p/9.).r*.3;}
 vec3 groundColour(out float rocky){
@@ -278,7 +278,10 @@ export class Alpine {
     const camera = new THREE.OrthographicCamera(-.26, .26, 1, 0, 0, 4); camera.position.z = 2;
     this.paint(() => {
     const clear = this.renderer.getClearColor(new THREE.Color()), alpha = this.renderer.getClearAlpha();
-    this.renderer.setClearColor(0x2a3518, 0); this.renderer.setRenderTarget(target); this.renderer.clear(); this.renderer.render(stage, camera); this.renderer.setRenderTarget(null); this.renderer.setClearColor(clear, alpha);
+    this.renderer.setRenderTarget(target);
+    // The empty part keeps the colour of leaves, or the edges would mix with black at a distance. setClearColor would multiply it by its alpha of 0.
+    const leaf = new THREE.Color(0x2a3518), auto = this.renderer.autoClear; this.renderer.state.buffers.color.setClear(leaf.r, leaf.g, leaf.b, 0, false); this.renderer.clear();
+    this.renderer.autoClear = false; this.renderer.render(stage, camera); this.renderer.autoClear = auto; this.renderer.setRenderTarget(null); this.renderer.setClearColor(clear, alpha);
     });
     return target.texture;
   }
@@ -315,7 +318,9 @@ export class Alpine {
         if (this.blocks(x, -d, size + .8)) continue;
         const s = .75 + .4 * rand(); stones.push(place(x, -d, size, size * .22, new THREE.Color(s, s, s), .9));
       }
-      this.scatter(boulder(kind), material, stones, 220, .9, 1.4, Infinity, true);
+      // Fewer faces where they are small on screen.
+      this.scatter(boulder(kind, 5), material, stones, 220, .9, 30, Infinity, true);
+      this.scatter(boulder(kind, 2), material, stones, 220, .9, 1.4, 30, true);
     }
   }
 }
@@ -397,8 +402,8 @@ function spruceGeometry(): THREE.BufferGeometry {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(index); return g;
 }
-function boulder(kind: number): THREE.BufferGeometry {
-  const g = new THREE.IcosahedronGeometry(1, 5), p = g.attributes.position, v = new THREE.Vector3();
+function boulder(kind: number, detail: number): THREE.BufferGeometry {
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i).normalize(); const { x, y, z } = v, s = 40 * kind;
     // Broken along flat planes, then weathered.

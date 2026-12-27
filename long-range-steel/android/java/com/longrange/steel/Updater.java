@@ -40,8 +40,10 @@ public class Updater {
   private final Handler main = new Handler(Looper.getMainLooper());
   private final File apk;
   private String message = "";
-  private boolean working, busy, visible;
-  private long checked, ready;
+  private boolean working, busy;
+  private volatile boolean visible;
+  private volatile long checked;
+  private long ready;
   /** The version last installed by itself; if that failed, only the player's tap tries it again. */
   private long tried;
   private Intent question;
@@ -74,7 +76,7 @@ public class Updater {
       say("Allow Long Range to install apps, then come back and tap INSTALL.");
       app.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + app.getPackageName())));
     } else if (working) say("Still checking. Try again in a moment.");
-    else commit();
+    else commit(false);
   }); }
 
   // Called by the activity.
@@ -86,14 +88,14 @@ public class Updater {
   /** Out of sight is the moment an update disturbs nobody. */
   void hidden() {
     visible = false;
-    if (Build.VERSION.SDK_INT >= 31 && ready > 0 && ready != tried && !busy && !working && app.getPackageManager().canRequestPackageInstalls()) { tried = ready; commit(); }
+    if (Build.VERSION.SDK_INT >= 31 && ready > 0 && ready != tried && !busy && !working && app.getPackageManager().canRequestPackageInstalls()) commit(true);
   }
 
   private void work() {
     String result;
     try { result = download(); }
-    catch (Refused e) { result = e.getMessage(); }
-    catch (IOException e) { result = "Could not reach GitHub. The game works without it."; }
+    catch (Refused e) { result = e.getMessage(); checked = 0; } // Tried again the next time the game opens.
+    catch (IOException e) { checked = 0; result = "Could not reach GitHub. The game works without it."; }
     catch (Exception e) { result = "The update could not be read."; }
     synchronized (this) { working = false; }
     say(result);
@@ -148,28 +150,32 @@ public class Updater {
   }
 
   /** Copying the app to Android's installer takes a moment, so it does not hold up the screen. */
-  private void commit() {
-    synchronized (this) { if (working) return; working = true; }
+  private void commit(boolean unseen) {
+    synchronized (this) { if (working) return; working = true; tried = ready; }
     say("Installing…");
-    new Thread(() -> { try { hand(); } finally { synchronized (this) { working = false; } main.post(app::updateChanged); } }, "install").start();
+    new Thread(() -> { try { hand(unseen); } finally { synchronized (this) { working = false; } main.post(app::updateChanged); } }, "install").start();
   }
-  private void hand() {
+  /** @param unseen only while the player is away: given up when they come back in the meantime. */
+  private void hand(boolean unseen) {
+    PackageInstaller installer = app.getPackageManager().getPackageInstaller(); int id = -1;
     try {
-      PackageInstaller installer = app.getPackageManager().getPackageInstaller();
       PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
       params.setAppPackageName(app.getPackageName());
       if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
-      int id = installer.createSession(params);
+      id = installer.createSession(params);
       try (PackageInstaller.Session session = installer.openSession(id)) {
         try (InputStream in = new FileInputStream(apk); OutputStream out = session.openWrite("app", 0, apk.length())) {
           byte[] buffer = new byte[65536];
           for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
           session.fsync(out);
         }
+        if (unseen && (visible || busy)) { session.abandon(); tried = 0; say(""); return; }
         Intent answer = new Intent(app, Answer.class);
         session.commit(PendingIntent.getBroadcast(app, id, answer, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0)).getIntentSender());
       }
-    } catch (IOException | RuntimeException e) { say("Android did not start the update."); }
+    } catch (IOException | RuntimeException e) {
+      try { if (id >= 0) installer.abandonSession(id); } catch (RuntimeException gone) { /* Already closed. */ }
+      say("Android did not start the update."); }
   }
 
   /** Android's answer to an install. Not reachable from other apps. */

@@ -15,7 +15,7 @@ float shared(float a,float b,float d){
 void main(){
   vec2 field=(gl_FragCoord.xy-.5*size)/radius,at=(gl_FragCoord.xy-origin)/part;
   if(dot(field,field)>1.02)discard;
-  float light=shared(exitR,pupilR,length(field*spread-eye))/(PI*pupilR*pupilR);
+  float light=shared(exitR,pupilR,length(field*spread+eye))/(PI*pupilR*pupilR);
   // Radius of the blur of a point at this distance, in pixels.
   float r=min(.5*lens*abs(1./metres(texture2D(depths,at).x)-1./focus)*pixels,14.);
   vec3 c=texture2D(picture,at).rgb;
@@ -53,6 +53,7 @@ export class Eyepiece {
       // Without half-float support the picture loses some range in the highlights, which beats a black scope.
       const type = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float') ? THREE.HalfFloatType : THREE.UnsignedByteType;
       this.target = new THREE.WebGLRenderTarget(w, h, { type, samples: 4, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
+      if (type === THREE.UnsignedByteType) this.target.texture.colorSpace = THREE.SRGBColorSpace; // Eight bits are enough only this way.
     }
     u.part.value.set(w, h); u.origin.value.set(x, y);
     camera.setViewOffset(size.x, size.y, x, size.y - h - y, w, h);

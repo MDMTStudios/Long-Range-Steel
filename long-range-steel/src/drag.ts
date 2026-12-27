@@ -1,6 +1,8 @@
 // A bullet's own drag curve: reading it from text and preparing it for the solver. Engine-independent.
 export interface DragPoint { mach: number; cd: number }
-export const DRAG_LIMITS = { points: [5, 500], mach: [0, 10], cd: [0.02, 2] } as const;
+/** Speed of sound in standard air. */
+const SOUND_FPS = 1116.45;
+export const DRAG_LIMITS = { points: [5, 500], mach: [0, 10], cd: [0.02, 2], start: 0.8 } as const;
 
 /**
  * Reads "Mach Cd" pairs, one per line, separated by spaces, tabs, commas or semicolons. Lines that are not
@@ -16,13 +18,16 @@ export function parseDrag(text: string): DragPoint[] {
   if (errors.length) throw new Error(errors.join(' '));
   return points;
 }
-export function dragErrors(value: unknown): string[] {
+/** @param muzzleFps when given, the curve must reach this speed. Below Mach 0.8 the drag of a bullet hardly changes, so a curve may start there. */
+export function dragErrors(value: unknown, muzzleFps = 0): string[] {
   const { points: [fewest, most], mach: [slow, fast], cd: [low, high] } = DRAG_LIMITS;
   if (!Array.isArray(value) || value.length < fewest || value.length > most) return [`A drag curve needs ${fewest}–${most} points.`];
   const points = value as DragPoint[], within = (n: unknown, a: number, b: number) => typeof n === 'number' && n >= a && n <= b;
   if (!points.every(p => p && within(p.mach, slow, fast) && within(p.cd, low, high))) return [`Drag points must be Mach ${slow}–${fast} and Cd ${low}–${high}.`];
   if (!points.every((p, i) => !i || p.mach > points[i - 1].mach)) return ['Mach must rise from line to line in the drag curve.'];
-  return points.at(-1)!.mach < 1.2 ? ['The drag curve must reach at least Mach 1.2.'] : [];
+  if (points[0].mach > DRAG_LIMITS.start) return [`The drag curve must start at Mach ${DRAG_LIMITS.start} or lower: long shots end below the speed of sound.`];
+  const muzzle = Math.max(1.2, Math.floor(muzzleFps / SOUND_FPS * 100) / 100);
+  return points.at(-1)!.mach < muzzle ? [`The drag curve must reach Mach ${muzzle.toFixed(2)}, the speed at the muzzle.`] : [];
 }
 export const dragText = (points: readonly DragPoint[]) => points.map(p => `${p.mach} ${p.cd}`).join('\n');
 /** Sectional density, lb/in². With the bullet's own curve this is its ballistic coefficient. */

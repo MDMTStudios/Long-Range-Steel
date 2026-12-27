@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BallisticsAdapter, DEFAULT_CONDITIONS, PLATES, atZ, sightAt } from '../src/ballistics';
-import { DEFAULT_SPREAD, FIVE_SHOT_FACTOR, NO_DRAW, drawShot, groupSigma, normal, normalCdf, plateChance, random, wobble } from '../src/dispersion';
+import { DEFAULT_SPREAD, FIVE_SHOT_FACTOR, NO_DRAW, drawShot, groupSigma, hitChance, normal, normalCdf, plateChance, random, wobble } from '../src/dispersion';
 import { plateCrossing } from '../src/physics';
 
 const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
@@ -89,4 +89,10 @@ test('velocity spread matters more with distance; no spread is a certain hit', a
   // A faster bullet strikes higher.
   const at = async (fps: number) => atZ(await adapter.trajectory(c, { ...sightAt(far), elevation: solution.elevation, windage: solution.windage }, undefined, fps), far.z)!.y;
   assert.ok(await at(20) > await at(0)); assert.ok(await at(0) > await at(-20));
+});
+
+test('hit chance is exact when velocity spread alone decides', () => {
+  // The impact moves `rise` per standard deviation, so the plate spans +-half/rise of a normal distribution.
+  const plate = { width: 1, height: 1, shape: 'square' as const };
+  for (const rise of [.2, 1, 4, 12]) { const exact = 2 * normalCdf(.5 / rise) - 1, found = hitChance(plate, .01, .01, z => ({ x: 0, y: rise * z })); assert.ok(Math.abs(found - exact) < .002, `${rise}: ${found} vs ${exact}`); }
 });

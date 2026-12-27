@@ -12,6 +12,7 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.webkit.RenderProcessGoneDetail;
+import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -33,6 +34,8 @@ public class MainActivity extends Activity {
       + "if(!document.querySelector('#menu.hidden'))return false;"
       + "document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',bubbles:true}));return true;})()";
 
+  private static final int CHOOSE = 1;
+  private ValueCallback<Uri[]> chosen;
   private WebView web;
   private Updater updater;
 
@@ -57,7 +60,16 @@ public class MainActivity extends Activity {
     settings.setAllowFileAccess(false);
     settings.setAllowContentAccess(false);
     settings.setTextZoom(100);
-    web.setWebChromeClient(new WebChromeClient());
+    web.setWebChromeClient(new WebChromeClient() {
+      /** OPEN A FILE in the workbench. The player picks; the app gets that one file and no wider access. */
+      @Override public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> answer, FileChooserParams wanted) {
+        if (chosen != null) chosen.onReceiveValue(null);
+        chosen = answer;
+        try { startActivityForResult(new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), CHOOSE); }
+        catch (ActivityNotFoundException none) { chosen = null; return false; }
+        return true;
+      }
+    });
     web.setWebViewClient(new GameClient());
     web.addJavascriptInterface(updater, "LongRangeApp"); // Only the app's own page is ever loaded here.
     setContentView(web);
@@ -105,6 +117,12 @@ public class MainActivity extends Activity {
     }
   }
 
+  @SuppressWarnings("deprecation") // The replacement needs a library this app does without.
+  @Override protected void onActivityResult(int request, int result, Intent data) {
+    if (request != CHOOSE || chosen == null) return;
+    chosen.onReceiveValue(WebChromeClient.FileChooserParams.parseResult(result, data)); chosen = null;
+  }
+
   void updateChanged() { if (!isDestroyed()) web.evaluateJavascript("dispatchEvent(new Event('appupdate'))", null); }
 
   private void back() {
@@ -132,6 +150,6 @@ public class MainActivity extends Activity {
   @Override protected void onSaveInstanceState(Bundle state) { super.onSaveInstanceState(state); web.saveState(state); }
   @Override protected void onPause() { super.onPause(); web.onPause(); }
   @Override protected void onResume() { super.onResume(); web.onResume(); updater.shown(); }
-  @Override protected void onStop() { super.onStop(); if (!isChangingConfigurations()) updater.hidden(); }
+  @Override protected void onStop() { super.onStop(); if (!isChangingConfigurations() && chosen == null) updater.hidden(); }
   @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 }

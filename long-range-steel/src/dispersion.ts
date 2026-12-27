@@ -109,8 +109,11 @@ export function plateChance(plate: Pick<Plate, 'width' | 'height' | 'shape'>, x:
  * `offset(z)`, z standard deviations from the average; rifle and wobble spread it around that point.
  */
 export function hitChance(plate: Pick<Plate, 'width' | 'height' | 'shape'>, sigmaX: number, sigmaY: number, offset: (z: number) => { x: number; y: number }): number {
+  // Enough steps that the impact moves only a small part of the plate from one to the next.
+  const a = offset(-1), b = offset(1), travel = Math.max(Math.abs(b.x - a.x) / 2 / (plate.width + sigmaX), Math.abs(b.y - a.y) / 2 / (plate.height + sigmaY));
+  const steps = 2 * Math.ceil(Math.min(3000, Math.max(80, 320 * travel)) / 2);
   return integrate(z => {
     const { x, y } = offset(z);
     return Math.exp(-z * z / 2) / Math.sqrt(2 * Math.PI) * plateChance(plate, x, y, sigmaX, sigmaY);
-  }, -5, 5, 80);
+  }, -5, 5, steps);
 }

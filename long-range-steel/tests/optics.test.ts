@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { eyepieceZoom, milPixels, scopeFov } from '../src/ballistics';
-import { CENTRED, Head, blur, exitPupil, lensOffset, lit, overlap, parallax, turret } from '../src/optics';
+import { CENTRED, Head, blur, apparentHalfField, exitPupil, lensOffset, lit, overlap, parallax, turret } from '../src/optics';
 
 // Nightforce ATACR 5-25x56 F1, field of view at 100 yd: 18.7 ft at 5x, 4.92 ft at 25x.
 test('the phone eyepiece shows the published field of view on every screen shape', () => {
@@ -32,7 +32,9 @@ test('eye box: full picture when centred, tighter at high power, a crescent on t
   near(lit(5, CENTRED, .99, 0), 1, 1e-9); near(lit(25, CENTRED, 0, 0), (2.24 / 3) ** 2, 1e-9); // The beam is narrower than the pupil at 25x.
   const off = { x: 2, y: 0, back: 0 }; near(lit(5, off, 0, 0), 1, 1e-9); assert.ok(lit(25, off, 0, 0) < .4 * lit(25, CENTRED, 0, 0));
   const back = { x: 0, y: 0, back: 40 }; assert.ok(lit(10, back, 0, 0) > .99 && lit(10, back, 1, 0) < .3, 'ring');
-  const both = { x: 2, y: 0, back: 25 }; assert.ok(lit(10, both, 1, 0) > lit(10, both, -1, 0) + .3, 'crescent opposite the eye');
+  const both = { x: 2, y: 0, back: 25 }; assert.ok(lit(10, both, -1, 0) > lit(10, both, 1, 0) + .3, 'too far back, the shadow is on the side the eye moved to');
+  // Traced by hand: a beam from the right of the picture leaves the eyepiece leftward through the crossing point, so at `back` behind it is `spread` to the left.
+  const spread = apparentHalfField(10) * 25; near(lit(10, { x: -spread, y: 0, back: 25 }, 1, 0), 1, 1e-9, 'an eye on that beam sees the right edge fully lit');
 });
 test('parallax: the largest error is half the lens times the focus mismatch, and none in focus', () => {
   // Standard formula: error at the target = D/2 x |target - focus| / focus.
@@ -54,5 +56,5 @@ test('turret turns', () => {
 test('the head returns after recoil and lags a fast swing', () => {
   const h = new Head(), still = { x: 0, y: 0, back: 0 }, none = { yaw: 0, pitch: 0 };
   h.recoil(1); h.move(.01, none, still, 1); assert.ok(h.position.back > 30); for (let i = 0; i < 200; i++) h.move(.01, none, still, 1); assert.ok(Math.abs(h.position.back) < .1);
-  h.move(.016, { yaw: .01, pitch: 0 }, still, 1); assert.ok(h.position.x < -1, 'left behind when swinging right');
+  h.move(.016, { yaw: .01, pitch: 0 }, still, 1); assert.ok(h.position.x > 1, 'swinging right moves the eyepiece left, so the eye is on its right');
 });

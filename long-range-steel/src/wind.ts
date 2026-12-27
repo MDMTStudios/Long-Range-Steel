@@ -49,6 +49,9 @@ export function surpriseWind(seed: number): { mph: number; deg: number } {
   return { mph: 3 + 12 * next(), deg: 360 * next() };
 }
 
+/** A called wind in the terms of the solver. The part along the range counts too: on a lane at an angle it blows across the bullet. */
+export const windConditions = (w: WindVector) => ({ windMph: windSpeed(w), windDeg: windBearing(w) });
+
 /** Degrees a flag stands out from its pole: the marksmanship rule of 4 degrees per mph, up to level. */
 export const flagAngle = (mph: number) => Math.min(90, 4 * mph);
 

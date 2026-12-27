@@ -2,7 +2,7 @@
 
 ## Automated numerical checks
 
-`npm test`: every test passes and none is skipped (67 on 2026-12-27). The version received from Codex had 26, not the 20 stated here before.
+`npm test`: every test passes and none is skipped (77 on 2026-12-27). The version received from Codex had 26, not the 20 stated here before.
 
 Coverage includes unit conversions, solver/world axes, exact target ranges, zero and sight height, wind signs and head/tailwind velocity effects, positive-up/right turret direction, 0.1 mil click size, FFP angular projection, small circular-plate segment intersections, and intersections with the rendered terrain heightfield.
 
@@ -89,9 +89,26 @@ The defaults (10 fps, 0.75 MOA, 0.06 mil) are game settings, not measurements of
 
 Game settings, not measurements: 25% variation, cross-wind gusts at 0.8 of along-wind gusts, and gust sizes of 80 to 350 m lasting 5 to 150 s. No source was found that confirms the 0.8. Not modelled: vertical wind, wind growing with height, terrain steering the wind.
 
+## Wind call and hit chance (corrected 2026-12-27)
+
+- `tests/wind.test.ts`: at 1,500 yd on Redrock Canyon, with 15 mph from behind, 10 mph from ahead and 12 mph at an angle, dialling the full called wind lands within 1 cm of the plate's centre. Until this date the card used only the part of the wind across the range; the test shows that this misses the plate, because on an angled lane a head or tail wind is partly a crosswind.
+- `tests/dispersion.test.ts`: the hit chance equals the exact normal distribution within 0.002 when velocity spread alone decides, also when that spread is many plate heights.
+
+## Custom drag curves (added 2026-12-27)
+
+`src/drag.ts`, tested in `tests/drag.test.ts`. With a bullet's own curve the solver's BC is the sectional density, weight / 7000 / diameter².
+
+| Check | Reference | Result |
+|---|---|---|
+| Sectional density, 168 gr .308 | published .253 | .2530 |
+| Curve = G7 x form factor, against the same bullet's G7 BC, 100 to 1,500 yd, 10 mph crosswind | definition of BC | drop and drift within 1 mm, time within 0.01 ms |
+| Curve = 0.55 x G1, 300 to 1,000 yd | the second integrator in `tests/integrator.ts` | drop within 0.1 in + 0.0006 in/yd, drift 0.1 in, time 0.5 ms |
+
+No measured trajectory of a real bullet with its own published curve has been compared yet.
+
 ## App updates
 
-`tests/apk-update.mjs` passed on an Android 15 emulator on 2026-12-27: an older build replaced itself with a newer one without a tap, and kept its settings and key. A wrong key and a damaged download (SHA-256) are refused, the key is not sent on when GitHub redirects to its file server and cannot be read by the page, nothing installs without Android's permission, and a session with shots is not interrupted. The test uses its own two builds and a stand-in for GitHub.
+`tests/apk-update.mjs` passed on an Android 15 emulator on 2026-12-27: an older build replaced itself with a newer one without a tap, and kept its settings. A damaged download (SHA-256) is refused, no key, cookie or account is sent, nothing installs without Android's permission, and a session with shots is not interrupted. The test uses its own two builds and a stand-in for GitHub.
 
 ## Scope optics (added 2026-12-27)
 
@@ -104,9 +121,10 @@ Game settings, not measurements: 25% variation, cross-wind gusts at 0.8 of along
 | Exit pupil | Same listing: 8.3 mm at 5x, 2.3 mm at 25x | 8.3 and 2.24 mm |
 | Parallax | Largest error = half the lens x (target - setting) / setting; [worked example](https://www.airgunnation.com/goto/post?id=1928523), 40 mm lens set at 100 yd, 15.00 mm at 25 yd | exact; plate moves over the reticle as predicted within 0.01 mil in screenshots |
 | Scope shadow | Overlap of exit pupil and a 3 mm eye pupil, checked by counting points | 0.01 mm2 |
+| Side of the shadow | Ray geometry: all beams cross at the exit pupil, so behind it they are on the opposite side | with the eye too far back, dark on the side the eye moved to |
 | Lines of sight on Granite Pass | Four points on every plate, every 0.2% of the way, over the drawn ground | clear by more than 0.12 m |
 
-Speed and memory on the laptop (RTX 3050 Ti, 2880 x 1920 pixels): 60 frames a second in the open view and 133 through the scope; about 600 MB of graphics memory, estimated from buffer and texture sizes, not read from the driver. On the laptop's built-in Intel graphics at 1440 x 900 it ran at about 30 to 40 through the scope, after lowering its own resolution. **A real phone has not been measured.**
+Speed and memory on the laptop (RTX 3050 Ti, 2880 x 1920 pixels): 59 frames a second in the open view and 134 through the scope; about 420 MB of graphics memory, estimated from buffer and texture sizes, not read from the driver. On the laptop's built-in Intel graphics at 1440 x 900 it ran at about 30 to 40 through the scope, after lowering its own resolution. **A real phone has not been measured.**
 
 Game settings, not measurements: how far the head drifts (0.3 mm sideways, 3 mm back), how it lags a swing, and how far recoil throws it. The parallax formula comes from shooters' forums and agrees with the geometry; no primary source was found. Turns of 12 mil are from a partly readable Nightforce sheet. Not modelled: distortion, colour fringes, mirage, exact lens layout.
 

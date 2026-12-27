@@ -12,10 +12,11 @@ const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const color=(v:number)=>new THREE.Color(v);
 function mat(c:number,roughness=.85,metalness=0){return new THREE.MeshStandardMaterial({color:c,roughness,metalness});}
 const signTexture=(c:HTMLCanvasElement)=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;};
+const SHADOW_AXES=[new THREE.Vector3(0,1,0).cross(SUN).normalize()];SHADOW_AXES.push(SUN.clone().cross(SHADOW_AXES[0]).normalize());
 export class RangeScene {
   renderer:THREE.WebGLRenderer;
   scene=new THREE.Scene();
-  camera=new THREE.PerspectiveCamera(58,1,.2,6500);
+  camera=new THREE.PerspectiveCamera(58,1,.12,6500);
   rifle=new THREE.Group(); bolt=new THREE.Group(); magazine=new THREE.Group();
   plates:THREE.Group[]=[]; marks:THREE.Object3D[]=[];
   review:THREE.Line|undefined;
@@ -150,7 +151,7 @@ export class RangeScene {
       const geom=p.shape==='round'?new THREE.CylinderGeometry(p.width/2,p.width/2,.012,64):new THREE.BoxGeometry(p.width,p.height,.012);
       if(p.shape==='round')geom.rotateX(Math.PI/2);
       const disk=new THREE.Mesh(geom,steel);disk.castShadow=true;disk.receiveShadow=true;group.add(disk);
-      const dot=new THREE.Mesh(new THREE.CircleGeometry(p.width*.11,24),new THREE.MeshBasicMaterial({color:0xb56c3b}));dot.position.z=.007;group.add(dot);
+      const dot=new THREE.Mesh(new THREE.CircleGeometry(p.width*.11,24),new THREE.MeshBasicMaterial({color:0xb56c3b,polygonOffset:true,polygonOffsetUnits:-4}));dot.position.z=.007;group.add(dot);
       const span=Math.max(.8,p.width+.4),top=p.y+p.height/2+.25,base=this.alpine?terrainHeight(p.x,p.z)-.4:0;
       this.box(span,.045,.045,stand,p.x,top,p.z-.08);
       for(const s of [-1,1]) {
@@ -230,7 +231,9 @@ export class RangeScene {
   }
   /** Degrees each flag stands out from its pole, nearest first. */
   get flagAngles(){return this.flags.map(f=>({metres:f.metres,degrees:90+f.cloth.rotation.z*180/Math.PI,turn:f.turn.rotation.y}));}
-  private frames=0;private slow=0;private quality=1;private mobile=false;private eyepiece=0;
+  private frames=0;private slow=0;private fast=0;private patience=600;
+  /** The open view and the scope find their own resolution: one may be slow where the other is not. */
+  private qualities={open:1,scope:1};private get view(){return this.eyepiece?'scope' as const:'open' as const;}private get quality(){return this.qualities[this.view];}private mobile=false;private eyepiece=0;
   /** Phones start at a moderate resolution with a smaller shadow map. */
   setMobile(){
     this.mobile=true;
@@ -240,7 +243,7 @@ export class RangeScene {
   /** Through the scope only the eyepiece is drawn, which pays for a sharper picture. 0 = whole screen. */
   setEyepiece(radius:number){
     if(radius===this.eyepiece)return;
-    this.eyepiece=radius;this.frames=this.slow=0;this.applyQuality();
+    this.eyepiece=radius;this.frames=this.slow=this.fast=0;this.applyQuality();
   }
   private applyQuality(){
     this.renderer.setPixelRatio(Math.min(devicePixelRatio,this.eyepiece?2.3:this.mobile?1.5:1.75)*this.quality);
@@ -251,7 +254,10 @@ export class RangeScene {
     if(seconds>.5)return;
     if(seconds>1/30)this.slow++;if(++this.frames<45)return;
     const slow=this.slow/this.frames;this.frames=this.slow=0;
-    if(slow>.6&&this.quality>.6){this.quality*=.82;this.applyQuality();}
+    this.fast=slow<.05?this.fast+45:0;
+    if(slow>.6&&this.quality>.6){this.qualities[this.view]*=.82;this.patience*=2;this.applyQuality();}
+    // After a while without trouble, try one step up; every setback doubles the wait.
+    else if(this.fast>=this.patience&&this.quality<1){this.fast=0;this.qualities[this.view]=Math.min(1,this.quality/.82);this.applyQuality();}
   }
   resize(){this.applyQuality();}
   private fit(){this.renderer.setSize(innerWidth,innerHeight);this.camera.aspect=innerWidth/innerHeight;this.camera.updateProjectionMatrix();}
@@ -284,15 +290,17 @@ export class RangeScene {
       this.camera.position.set(o.x*Math.cos(aim.yaw),EYE+o.y,o.x*Math.sin(aim.yaw));
     }
     // Nothing is close through a scope, and a far near-plane separates things at 2,000 m.
-    this.camera.near=scoped?8:.2;this.camera.updateProjectionMatrix();
+    this.camera.near=scoped?8:.12;this.camera.updateProjectionMatrix();
     if(this.alpine){
       this.alpine.update(this.camera.position,{scoped,pixelsPerRadian:pixels});
       // Sharp shadows where the player looks: around the bench, or around the target.
       const off=(p:Plate)=>Math.abs(Math.atan2(p.x,-p.z)-aim.yaw)+Math.abs(Math.atan2(p.y-EYE,Math.hypot(p.x,p.z))-aim.pitch);
       const target=PLATES.reduce((a,b)=>off(b)<off(a)?b:a),away=Math.hypot(target.x,target.z);
       const size=scoped?clamp(away*this.camera.fov*Math.PI/180*.9,16,70):42,d=scoped?away:24;
-      const x=Math.sin(aim.yaw)*d,z=-Math.cos(aim.yaw)*d,shadow=this.sun.shadow,grid=2*size/shadow.mapSize.x*8,snap=(v:number)=>Math.round(v/grid)*grid;
-      this.sun.target.position.set(snap(x),snap(terrainHeight(x,z)),snap(z));this.sun.position.copy(this.sun.target.position).addScaledVector(SUN,250);
+      const x=Math.sin(aim.yaw)*d,z=-Math.cos(aim.yaw)*d,shadow=this.sun.shadow,texel=2*size/shadow.mapSize.x,at=this.sun.target.position.set(x,terrainHeight(x,z),z);
+      // Moved in whole shadow pixels, as the sun sees them, so that edges do not crawl.
+      for(const axis of SHADOW_AXES){const along=at.dot(axis);at.addScaledVector(axis,Math.round(along/texel)*texel-along);}
+      this.sun.position.copy(this.sun.target.position).addScaledVector(SUN,250);
       if(shadow.camera.right!==size){Object.assign(shadow.camera,{left:-size,right:size,top:size,bottom:-size});shadow.camera.updateProjectionMatrix();shadow.normalBias=size/900;}
     }
     this.renderer.info.autoReset=false;this.renderer.info.reset();
@@ -304,7 +312,7 @@ export class RangeScene {
   impact(hit:Impact,time:number,mark=true) {
     if(hit.kind==='steel'&&hit.plate) {
       const p=hit.plate;this.vibrations.set(p.id,time);if(!mark)return;
-      const splash=new THREE.Mesh(new THREE.CircleGeometry(.009,12),new THREE.MeshBasicMaterial({color:0x333b37,polygonOffset:true,polygonOffsetFactor:-1}));
+      const splash=new THREE.Mesh(new THREE.CircleGeometry(.009,12),new THREE.MeshBasicMaterial({color:0x333b37,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4}));
       splash.position.set(hit.point.x-p.x,hit.point.y-p.y,.008);this.plates[p.id].add(splash);this.marks.push(splash);
       if(this.marks.length>100){const m=this.marks.shift()!;m.removeFromParent();(m as THREE.Mesh).geometry.dispose();((m as THREE.Mesh).material as THREE.Material).dispose();}
     } else if(hit.kind==='terrain') {

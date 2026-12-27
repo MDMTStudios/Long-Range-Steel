@@ -76,18 +76,20 @@ const PRESET_PROJECTILES: Readonly<Record<string, Projectile>> = {
 };
 
 /**
- * Projectile data for a profile that uses one of the preset bullets. A custom BC
+ * Length, twist and stepped BC of a profile's bullet. The player's own length and twist come
+ * first, then those of the preset bullet with the same diameter and weight. A custom BC
  * is the player's own figure, so it is never replaced by the published steps.
- * Returns undefined for other bullets: spin effects are then unavailable.
+ * Returns undefined when length or twist is unknown: spin effects are then unavailable.
  */
 export function projectileFor(profile: BallisticProfile): Projectile | undefined {
   const preset = CARTRIDGES.find(
     c => c.profile.diameterInches === profile.diameterInches && c.profile.weightGrains === profile.weightGrains
   );
-  if (!preset) return undefined;
-  const data = PRESET_PROJECTILES[preset.id];
-  const sameBc = preset.profile.bc === profile.bc && preset.profile.dragModel === profile.dragModel;
-  return sameBc ? data : { ...data, bcByMach: undefined };
+  const data = preset && PRESET_PROJECTILES[preset.id];
+  const lengthInches = profile.lengthInches ?? data?.lengthInches, twistInches = profile.twistInches ?? data?.twistInches;
+  if (!lengthInches || !twistInches) return undefined;
+  const sameBc = preset?.profile.bc === profile.bc && preset.profile.dragModel === profile.dragModel;
+  return { lengthInches, twistInches, bcByMach: sameBc ? data!.bcByMach : undefined };
 }
 
 /** Miller gyroscopic stability factor with velocity and air-density corrections. */

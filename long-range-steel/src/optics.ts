@@ -22,12 +22,12 @@ export function overlap(a: number, b: number, distance: number): number {
 }
 /**
  * Share of the pupil that is lit for a point of the picture, 0 to 1. Every point sends a beam as wide as the exit pupil;
- * away from the ideal distance the beams of the edge drift sideways and miss the pupil, which is the black ring or crescent.
+ * all beams cross at the ideal distance. Behind it the beam from the right of the picture lies to the left, and so on, so the beams of the edge miss the pupil, which is the black ring or crescent.
  * @param u,v place in the picture, 0 at the centre and 1 at the edge; right and up.
  */
 export function lit(zoom: number, eye: EyePosition, u: number, v: number): number {
   const spread = apparentHalfField(zoom) * eye.back, pupil = EYE_PUPIL_MM / 2;
-  return overlap(exitPupil(zoom) / 2, pupil, Math.hypot(u * spread - eye.x, v * spread - eye.y)) / (Math.PI * pupil * pupil);
+  return overlap(exitPupil(zoom) / 2, pupil, Math.hypot(u * spread + eye.x, v * spread + eye.y)) / (Math.PI * pupil * pupil);
 }
 
 /** Where on the front lens the eye looks through, metres from its centre. */
@@ -57,9 +57,9 @@ export class Head {
    */
   move(dt: number, swing: { yaw: number; pitch: number }, drift: { x: number; y: number; back: number }, steadiness: number): void {
     const settle = Math.exp(-dt / 0.18);
-    // The eye sits about 0.25 m behind the pivot; the head follows with a delay.
-    this.lag.x = clamp(this.lag.x * settle - swing.yaw * 250, 9);
-    this.lag.y = clamp(this.lag.y * settle - swing.pitch * 250, 9);
+    // The eye sits about 0.25 m behind the pivot. Swinging the muzzle right moves the eyepiece left, which leaves the eye on its right until the head follows.
+    this.lag.x = clamp(this.lag.x * settle + swing.yaw * 250, 9);
+    this.lag.y = clamp(this.lag.y * settle + swing.pitch * 250, 9);
     this.lag.back *= Math.exp(-dt / 0.3);
     this.position.x = this.lag.x + drift.x * 0.3 * steadiness;
     this.position.y = this.lag.y + drift.y * 0.3 * steadiness;

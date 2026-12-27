@@ -66,5 +66,5 @@ try {
   await start(); assert.equal(await js(`document.querySelector('#app-update summary').textContent`), 'APP UPDATES · 1.0.20000002');
   assert.equal(await js(`document.querySelector('#wind-variation').value`), '40', 'settings kept');
   await message('Up to date');
-  console.log(JSON.stringify({ passed: true, checks: ['no release', 'damaged download refused', 'nothing identifies the player', 'permission needed', 'waits for the session', 'updates on leaving', 'settings and key kept'] }));
+  console.log(JSON.stringify({ passed: true, checks: ['no release', 'damaged download refused', 'nothing identifies the player', 'permission needed', 'waits for the session', 'updates on leaving', 'settings kept'] }));
 } finally { socket?.close(); server.close(); server.closeAllConnections(); }

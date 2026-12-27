@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BallisticsAdapter, DEFAULT_CONDITIONS, EYE, INCH, YARD, atZ, type Sample } from '../src/ballistics';
+import { BallisticsAdapter, DEFAULT_CONDITIONS, EYE, INCH, YARD, atZ, sightAt, type Sample } from '../src/ballistics';
+import { MAPS, groundFor } from '../src/maps';
+import { collide } from '../src/physics';
 import { projectileFor } from '../src/effects';
 import { DEFAULT_PROFILE } from '../src/profiles';
-import { WindField, flagAngle, hasFlag, surpriseWind, windBearing, windSpeed, windVector, type WindAlong } from '../src/wind';
+import { WindField, flagAngle, hasFlag, surpriseWind, windBearing, windConditions, windSpeed, windVector, type WindAlong } from '../src/wind';
 import { integrate } from './integrator';
 
 const near = (a: number, b: number, tolerance: number, label = '') => assert.ok(Math.abs(a - b) <= tolerance, `${label}: ${a} vs ${b}, tolerance ${tolerance}`);
@@ -77,4 +79,14 @@ test('an unknown wind is repeatable, 3 to 15 mph, from every direction', () => {
   const all = Array.from({ length: 2000 }, (_, i) => surpriseWind(i));
   assert.ok(all.every(w => w.mph >= 3 && w.mph <= 15 && w.deg >= 0 && w.deg < 360)); near(mean(all.map(w => w.mph)), 9, .3); 
   for (let q = 0; q < 4; q++) near(all.filter(w => Math.floor(w.deg / 90) === q).length / 2000, .25, .04, 'quarter');
+});
+
+test('a right wind call hits angled lanes in a head or tail wind; the crosswind alone would miss', async () => {
+  const engine = new BallisticsAdapter(); await engine.init(); const map = MAPS.find(m => m.id === 'canyon')!, plate = map.plates.at(-1)!;
+  for (const [mph, deg] of [[15, 0], [10, 180], [12, 215]]) {
+    const wind = windVector(mph, deg), real = { ...DEFAULT_CONDITIONS, windMph: mph, windDeg: deg };
+    const shoot = async (called: { right: number; down: number }) => { const g = await engine.guidance({ ...real, ...windConditions(called) }, plate); return collide(await engine.trajectory(real, { ...sightAt(plate), elevation: g.elevation, windage: g.windage }, map.depth), map.plates, groundFor(map)); };
+    const hit = await shoot(wind); assert.equal(hit.plate?.id, plate.id, `${mph} mph toward ${deg}`); near(hit.point.x, plate.x, .01); near(hit.point.y, plate.y, .01);
+    assert.notEqual((await shoot({ ...wind, down: 0 })).plate?.id, plate.id, 'without the part along the range');
+  }
 });

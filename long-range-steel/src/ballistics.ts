@@ -1,5 +1,6 @@
 import { Ammo, Angular, Atmo, BCPoint, Calculator, DEFAULT_CONFIG, Distance, DragModel, DragModelMultiBC, DragTables, IntegrationMethod, Shot, UNew, Velocity, Weapon, Wind, TrajFlag, RangeError as SolverRangeError } from 'js-ballistics';
-import {DEFAULT_PROFILE,validateProfile,type BallisticProfile} from './profiles';
+import {DEFAULT_PROFILE,copyProfile,effectiveBc,validateProfile,type BallisticProfile} from './profiles';
+import {dragTable} from './drag';
 import {ACTIVE_MAP} from './maps';
 import {DEFAULT_OPTIONS,aerodynamicJumpMoa,millerStability,muzzleVelocityFps,type BallisticOptions} from './effects';
 import {windBearing,windSpeed,windVector,type WindAlong,type WindVector} from './wind';
@@ -51,23 +52,23 @@ export class BallisticsAdapter {
   constructor(profile: BallisticProfile = DEFAULT_PROFILE, options: Partial<BallisticOptions> = {}) {
     const errors = validateProfile(profile);
     if (errors.length) throw new Error(errors.join(' '));
-    this.profile = Object.freeze({ ...profile });
+    this.profile = Object.freeze(copyProfile(profile));
     this.options = structuredClone({ ...DEFAULT_OPTIONS, ...options });
   }
 
   private dragModel(): DragModel {
-    const { effects, projectile } = this.options;
+    const { effects, projectile } = this.options, own = this.profile.dragModel === 'custom';
     const common = {
       // A copy: the multi-BC builder writes into the table it is given.
-      dragTable: DragTables[this.profile.dragModel].map(point => ({ ...point })),
+      dragTable: this.profile.dragModel === 'custom' ? dragTable(this.profile.drag!) : DragTables[this.profile.dragModel].map(point => ({ ...point })),
       weight: UNew.Grain(this.profile.weightGrains),
       diameter: UNew.Inch(this.profile.diameterInches),
       length: UNew.Inch(projectile?.lengthInches ?? 0)
     };
-    if (effects.steppedBc && projectile?.bcByMach?.length) {
+    if (!own && effects.steppedBc && projectile?.bcByMach?.length) {
       return DragModelMultiBC({ ...common, bcPoints: projectile.bcByMach.map(p => new BCPoint({ BC: p.bc, Mach: p.mach })) });
     }
-    return new DragModel({ ...common, bc: this.profile.bc });
+    return new DragModel({ ...common, bc: effectiveBc(this.profile) });
   }
 
   /** Crosswind jump at the muzzle, radians, up positive. */
