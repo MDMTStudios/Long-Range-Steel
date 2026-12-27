@@ -34,19 +34,20 @@ Choose a range on the main or pause menu. Changing ranges starts a fresh session
 | Highland Meadow | 10 | 100–1,200 yd |
 | Dust Basin | 5 | 100–1,000 yd |
 
-Granite Pass is the default for new players, with snowy mountain ridges, conifers, a clear valley, and a 66-inch square plate at exactly 2,500 yards. Open `http://127.0.0.1:5173/?map=mountain` to go straight to it.
+Granite Pass is the default for new players, a glacial valley between granite walls with forest, meadow and boulders, and a 66-inch square plate at exactly 2,500 yards. It was rebuilt on 2026-12-27; the other three ranges still have the earlier, simpler scenery. Open `http://127.0.0.1:5173/?map=mountain` to go straight to it.
 
 ## Play
 
 - **Enter the Range**, then **Space** or right-click to scope. Wheel changes magnification from 4× to 25×.
 - Mouse aims when captured. When capture is unavailable, **drag to aim, click to fire**, or press **F**. Dragging does not fire. The on-screen FIRE button also works.
+- **The scope behaves like a 5-25x56.** Turn the **parallax** knob with **Q / E** (or − / +) until the plate is sharp: at the wrong setting the picture blurs and the reticle shifts over the target as your head moves. Swinging fast or firing moves your eye out of place and a black crescent or ring appears; it settles by itself. **Eye position** in the pause menu switches head movement off; focus blur stays.
 - **Shift** steadies the hold; sway can be disabled in the pause menu.
 - **Shot spread** (pause menu) gives each shot its own velocity and rifle error. Set the velocity SD, the average five-shot group and the wobble there, or switch it off for perfectly repeatable shots.
 - The range card shows the **hit chance** with the solution dialled, centred and held steady. It assumes your wind call is right and the range exact, so it is the best case.
 - **The wind is yours to read.** By default it is unknown, differs along the range and gusts. The card shows a meter that reads only where you stand. Orange flags stand at about a third to half of the distances: they point where the air goes and stand out about 4 degrees per mph. Set **your wind call** with **N / M** or the card's **− / +**, or press **B** (or click the meter) to copy the meter. The call is the part of the wind that blows across the range; the card's elevation and windage follow it, and it also says what being 1 mph wrong costs at that plate.
 - **Wind** in the menu has three settings: *Unknown*, *Your average* (you set speed and direction; it still changes and gusts), and *Steady and known* (an even wind and an exact card, for practice). **Changes and gusts** sets how much it varies.
 - In the review, **,** and **.** step through every shot of the session and **P** replays one at half speed through the scope. The review splits each shot's distance from the plate's centre into your aim, misjudged wind, unsteady hold, rifle and velocity.
-- **↑ / ↓** dial elevation; **← / →** dial windage. Each click is **0.1 mil**. Game turret limits are −10 to +100 mil elevation and ±30 mil windage. The top-right panel always shows both settings and has clickable controls. Positive elevation is up; positive windage is right. **Z** resets both.
+- **↑ / ↓** dial elevation; **← / →** dial windage. Each click is **0.1 mil**. Elevation has a **zero stop** 0.5 mil below zero and shows which 12 mil turn it is on. It goes up to +100 mil, far more than a real scope, so that the 2,500 yd plate can be dialled; windage is ±30 mil. The top-right panel always shows both settings and has clickable controls. Positive elevation is up; positive windage is right. **Z** resets both.
 - **R** reloads after the bolt finishes cycling. **1–9** select the first nine plates; **[ / ]** select the previous/next plate. Every plate is also clickable on the range card. Selection never moves your aim. **I/J/K/L** provide fine aim.
 - **C** opens equipment. **V** toggles last-shot review and the full trajectory. **H** hides the range card. **Escape** pauses and releases the mouse.
 - Wind and atmosphere can be edited between completed shots. Optional visual tracer and vapor trail switches are in the pause menu. Full-trajectory review is off by default.
@@ -58,10 +59,11 @@ Touch controls appear at the first touch; landscape gives the best view.
 - Drag anywhere on the range to aim. Through the scope the picture moves half as far as the finger. Touching the range never fires.
 - Hold **STEADY** with one thumb and tap **FIRE** with the other. **SCOPE**, **RELOAD** and **REVIEW** have their own buttons; **‹ ›** choose the plate shown on the card.
 - **− / +** on the card change your wind call; tap **METER** to use its reading.
+- **FOCUS − / +** is the parallax knob; hold it to turn faster.
 - Pinch, or **+ / −**, changes magnification. Tap a turret arrow for 0.1 mil; hold it to spin.
 - Equipment is on the pause menu. The game goes full screen where the browser allows it (not on iPhones).
 
-The resolution drops in steps when a phone stays under 30 frames a second.
+The resolution drops in steps when the game stays under 30 frames a second. **Show speed** in the menu displays frames per second.
 
 ### Android app
 
@@ -113,7 +115,7 @@ See **VERIFICATION.md** for numerical reference cases and browser checks; **CRED
 
 This is a game and limited point-mass simulation, not real-world firing validation. The BC steps stop at Mach 1.75, so the lowest one is used from there down, including through transonic speeds; actual BCs, velocities and conditions vary. Very slow custom profiles may not reach distant plates: their genuine partial path still produces the earlier terrain impact, and unreachable guidance shows unavailable. Impossible zero combinations are rejected before replacing the active profile.
 
-On phones the eyepiece shows a real scope's field of view (see VERIFICATION.md). On desktop the optics approximate a 58° base camera divided by magnification, not the optical field of view of a specific commercial scope. Rifle handling, recoil amplitude, vapor and tracer appearance are authored feedback. Distant scenery is procedural rather than photorealistic. The bundled Three.js and solver produce a build-size warning, not a build failure.
+The eyepiece shows the field of view of a real 5-25x56 scope on desktop and phone (see VERIFICATION.md). Rifle handling, recoil amplitude, vapor and tracer appearance are authored feedback. Distant scenery is procedural rather than photorealistic. The bundled Three.js and solver produce a build-size warning, not a build failure.
 
 ## Browser tests
 
@@ -126,6 +128,7 @@ node tests/equipment-browser.mjs
 node tests/maps-browser.mjs
 node tests/mobile-browser.mjs
 node tests/wind-browser.mjs
+node tests/scope-browser.mjs
 ```
 
 Alternatively use an installed Edge browser on Windows:

@@ -1,0 +1,115 @@
+{
+  "reticle": [
+    {
+      "zoom": 25,
+      "yards": 300,
+      "trueMil": 1.452,
+      "onReticle": 1.457,
+      "pixels": 138.2,
+      "centreOffPixels": -0.23
+    },
+    {
+      "zoom": 25,
+      "yards": 700,
+      "trueMil": 0.945,
+      "onReticle": 0.949,
+      "pixels": 90,
+      "centreOffPixels": -0.02
+    },
+    {
+      "zoom": 25,
+      "yards": 1100,
+      "trueMil": 0.908,
+      "onReticle": 0.908,
+      "pixels": 86.1,
+      "centreOffPixels": -0.03
+    },
+    {
+      "zoom": 25,
+      "yards": 1900,
+      "trueMil": 0.757,
+      "onReticle": 0.759,
+      "pixels": 72,
+      "centreOffPixels": 0.01
+    },
+    {
+      "zoom": 12,
+      "yards": 300,
+      "trueMil": 1.452,
+      "onReticle": 1.46,
+      "pixels": 75.3,
+      "centreOffPixels": -0.2
+    },
+    {
+      "zoom": 12,
+      "yards": 700,
+      "trueMil": 0.945,
+      "onReticle": 0.954,
+      "pixels": 49.2,
+      "centreOffPixels": -0.17
+    },
+    {
+      "zoom": 12,
+      "yards": 1100,
+      "trueMil": 0.908,
+      "onReticle": 0.914,
+      "pixels": 47.2,
+      "centreOffPixels": -0.17
+    },
+    {
+      "zoom": 12,
+      "yards": 1900,
+      "trueMil": 0.757,
+      "onReticle": 0.765,
+      "pixels": 39.5,
+      "centreOffPixels": -0.04
+    }
+  ],
+  "parallax": [
+    {
+      "yards": 1100,
+      "focus": 300,
+      "movedMil": 0.0374,
+      "expectedMil": 0.0371
+    },
+    {
+      "yards": 1100,
+      "focus": 1100,
+      "movedMil": -0.0004,
+      "expectedMil": 0
+    },
+    {
+      "yards": 300,
+      "focus": 1100,
+      "movedMil": -0.045,
+      "expectedMil": -0.0371
+    }
+  ],
+  "fieldMil": {
+    "seen": 16.4,
+    "published": 16.4
+  },
+  "graphics": "ANGLE (NVIDIA, NVIDIA GeForce RTX 3050 Ti Laptop GPU (0x000025A0) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "openView": {
+    "fps": 61,
+    "megabytes": 549.1215101999998,
+    "triangles": 1575408,
+    "calls": 720,
+    "width": 2520,
+    "height": 1680,
+    "quality": 1,
+    "buildMs": 3782.7999999988824
+  },
+  "scopeView": {
+    "fps": 133,
+    "megabytes": 600.9615101999998,
+    "triangles": 1347056,
+    "calls": 228,
+    "width": 2880,
+    "height": 1920,
+    "quality": 1,
+    "buildMs": 3782.7999999988824
+  },
+  "scriptMegabytes": 166,
+  "passed": true
+}

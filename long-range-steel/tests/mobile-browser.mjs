@@ -29,7 +29,7 @@ async function phone(name, width, height) {
   };
 }
 
-const BUTTONS = ['#fire-button', '#touch-steady', '#touch-scope', '#touch-reload', '#touch-review', '#touch-zoom-in', '#touch-zoom-out', '#touch-prev', '#touch-next', '#menu-button', '#call-left', '#call-right', '[data-dial="e+"]', '[data-dial="e-"]', '[data-dial="w+"]', '[data-dial="w-"]'];
+const BUTTONS = ['#fire-button', '#touch-steady', '#touch-scope', '#touch-reload', '#touch-review', '#touch-zoom-in', '#touch-zoom-out', '#touch-prev', '#touch-next', '#menu-button', '#call-left', '#call-right', '[data-dial="e+"]', '[data-dial="e-"]', '[data-dial="w+"]', '[data-dial="w-"]', '[data-dial="f+"]', '[data-dial="f-"]'];
 /** Every control is on screen, large enough for a thumb, on top, and clear of the others. */
 async function checkLayout(p) {
   const boxes = await p.page.evaluate(list => list.map(q => {

@@ -4,9 +4,14 @@ import { PLATES, EYE, scopeFov, atTime, type Vec, type Aim } from './ballistics'
 import { terrainHeight, type Impact, type Flight } from './physics';
 import {RIFLES,type Rifle} from './profiles';
 import {ACTIVE_MAP as map} from './maps';
+import {Alpine,SUN} from './alpine';
+import {Eyepiece} from './eyepiece';
+import {lensOffset,type EyePosition} from './optics';
 
+const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
 const color=(v:number)=>new THREE.Color(v);
 function mat(c:number,roughness=.85,metalness=0){return new THREE.MeshStandardMaterial({color:c,roughness,metalness});}
+const signTexture=(c:HTMLCanvasElement)=>{const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;};
 export class RangeScene {
   renderer:THREE.WebGLRenderer;
   scene=new THREE.Scene();
@@ -20,19 +25,24 @@ export class RangeScene {
   private rifleProfile:Rifle=RIFLES[0];
   private flightEffects=new Map<Flight,{group:THREE.Group;head:THREE.Sprite;trace:THREE.Line;vapor:THREE.Sprite[]}>();
   private glowTexture?:THREE.CanvasTexture;
+  private alpine?:Alpine;private eyepieceView:Eyepiece;private sun:THREE.DirectionalLight;
   get flightEffectCount(){return this.flightEffects.size;}
-  constructor(public canvas:HTMLCanvasElement) {
+  /** @param low fewer plants and lighter effects, for phones. */
+  constructor(public canvas:HTMLCanvasElement,low=false) {
     this.renderer=new THREE.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'});
     this.renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
     this.renderer.shadowMap.enabled=true;this.renderer.shadowMap.type=THREE.PCFShadowMap;
     this.renderer.toneMapping=THREE.ACESFilmicToneMapping;this.renderer.toneMappingExposure=1.18;
     this.scene.background=color(map.sky);this.scene.fog=new THREE.FogExp2(map.fog,map.haze);
-    this.scene.add(new THREE.HemisphereLight(0xe3eff3,0x73604a,2.1));
-    const sun=new THREE.DirectionalLight(0xffe2ae,3.2);sun.position.set(-100,210,120);sun.castShadow=true;
-    Object.assign(sun.shadow.camera,{left:-45,right:45,top:55,bottom:-55,near:1,far:500});sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0003;this.scene.add(sun);
+    const alpine=map.id==='mountain';if(!alpine)this.scene.add(new THREE.HemisphereLight(0xe3eff3,0x73604a,2.1));
+    this.eyepieceView=new Eyepiece(low);
+    const sun=this.sun=new THREE.DirectionalLight(alpine?0xfff0d8:0xffe2ae,alpine?3.9:3.2);sun.position.set(-100,210,120);sun.castShadow=true;
+    Object.assign(sun.shadow.camera,{left:-45,right:45,top:55,bottom:-55,near:1,far:500});sun.shadow.mapSize.set(2048,2048);sun.shadow.bias=-.0003;this.scene.add(sun,sun.target);
     this.camera.position.set(0,EYE,0);this.scene.add(this.camera);
     const rifleFill=new THREE.PointLight(0xe5efd8,1.8,2,2);rifleFill.position.set(-.35,.4,.3);this.camera.add(rifleFill);
-    this.terrain();this.scenery();this.targets();this.weapon();
+    
+    if(alpine){this.camera.far=16000;this.renderer.toneMappingExposure=1.05;const t=performance.now();this.alpine=new Alpine(this.scene,this.renderer,terrainHeight,PLATES,low);this.buildMs=performance.now()-t;}else{this.terrain();this.scenery();}
+    this.bench();this.markers();this.targets();this.weapon();
     this.flash=new THREE.Mesh(new THREE.SphereGeometry(.055,8,8),new THREE.MeshBasicMaterial({color:0xffe7a1,transparent:true}));
     this.flash.scale.set(.6,.6,2.5);this.flash.position.set(.18,-.21,-1.55);this.camera.add(this.flash);this.flash.visible=false;
     this.resize();
@@ -57,6 +67,8 @@ export class RangeScene {
     for(let i=0;i<data.data.length;i+=4){seed=(seed*1664525+1013904223)>>>0;const shade=190+(seed/4294967296)*65;data.data[i]=shade;data.data[i+1]=shade;data.data[i+2]=shade;data.data[i+3]=255;}tc.putImageData(data,0,0);
     const texture=new THREE.CanvasTexture(texCanvas);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(map.width/4,map.depth/4);texture.anisotropy=4;
     const mesh=new THREE.Mesh(g,new THREE.MeshStandardMaterial({vertexColors:true,roughness:1,map:texture}));mesh.receiveShadow=true;this.scene.add(mesh);
+  }
+  private bench() {
     this.box(5,.12,3,mat(0x615e4f),0,-.02,.3);
     this.box(1.6,.14,.8,mat(0x5e5845),0,.82,-.7);
     for(const x of [-.68,.68])this.box(.1,.8,.1,mat(0x363e3a),x,.38,-.65);
@@ -107,17 +119,19 @@ export class RangeScene {
       }
       this.scene.add(trees,trunks);
     }
-    // Range marker stakes and wind flags.
+  }
+  /** Range marker stakes and wind flags. */
+  private markers() {
     for(const p of PLATES) {
-      const m=mat(0x464b43);this.box(.05,3,.05,m,p.x+3,1.4,p.z+1);
+      const m=mat(0x464b43);const base=this.alpine?terrainHeight(p.x+3,p.z+1):0;this.box(.05,3.2,.05,m,p.x+3,base+1.3,p.z+1);
       if(hasFlag(p.id,PLATES.length)){
         const cloth=new THREE.Mesh(new THREE.PlaneGeometry(1.6,.5,8,1).translate(.8,-.25,0),new THREE.MeshStandardMaterial({color:0xd9772f,side:THREE.DoubleSide,roughness:1}));
-        const turn=new THREE.Group();turn.rotation.order='YXZ';turn.position.set(p.x+3,2.9,p.z+1);turn.add(cloth);this.scene.add(turn);
+        const turn=new THREE.Group();turn.rotation.order='YXZ';turn.position.set(p.x+3,base+2.9,p.z+1);turn.add(cloth);this.scene.add(turn);
         this.flags.push({turn,cloth,metres:Math.hypot(p.x,p.z)});
       }
       const c=document.createElement('canvas');c.width=256;c.height=128;const ctx=c.getContext('2d')!;
       ctx.fillStyle='#282f2b';ctx.fillRect(0,0,256,128);ctx.fillStyle='#e8d7b7';ctx.font='bold 64px monospace';ctx.textAlign='center';ctx.fillText(String(p.yards),128,80);
-      const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.2,.6),new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(c)}));sign.position.set(p.x+2,1,p.z+.05);this.scene.add(sign);
+      const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.2,.6),new THREE.MeshStandardMaterial({map:signTexture(c)}));sign.position.set(p.x+2,base+1,p.z+.05);this.scene.add(sign);
     }
   }
   private targets() {
@@ -128,10 +142,10 @@ export class RangeScene {
       if(p.shape==='round')geom.rotateX(Math.PI/2);
       const disk=new THREE.Mesh(geom,steel);disk.castShadow=true;disk.receiveShadow=true;group.add(disk);
       const dot=new THREE.Mesh(new THREE.CircleGeometry(p.width*.11,24),new THREE.MeshBasicMaterial({color:0xb56c3b}));dot.position.z=.007;group.add(dot);
-      const span=Math.max(.8,p.width+.4),top=p.y+p.height/2+.25;
+      const span=Math.max(.8,p.width+.4),top=p.y+p.height/2+.25,base=this.alpine?terrainHeight(p.x,p.z)-.4:0;
       this.box(span,.045,.045,stand,p.x,top,p.z-.08);
       for(const s of [-1,1]) {
-        this.box(.045,top,.045,stand,p.x+s*span/2,top/2,p.z-.08);
+        this.box(.045,top-base,.045,stand,p.x+s*span/2,(top+base)/2,p.z-.08);
         this.box(.018,.25,.018,stand,p.x+s*p.width*.28,top-.125,p.z-.02);
       }
     }
@@ -207,9 +221,10 @@ export class RangeScene {
   }
   /** Degrees each flag stands out from its pole, nearest first. */
   get flagAngles(){return this.flags.map(f=>({metres:f.metres,degrees:90+f.cloth.rotation.z*180/Math.PI,turn:f.turn.rotation.y}));}
-  private frames=0;private frameTime=0;private quality=1;private eyepiece=0;
+  private frames=0;private frameTime=0;private quality=1;private mobile=false;private eyepiece=0;
   /** Phones start at a moderate resolution with a smaller shadow map. */
   setMobile(){
+    this.mobile=true;
     this.scene.traverse(o=>{if(o instanceof THREE.DirectionalLight){o.shadow.mapSize.set(1024,1024);o.shadow.map?.dispose();o.shadow.map=null;}});
     this.applyQuality();
   }
@@ -219,20 +234,30 @@ export class RangeScene {
     this.eyepiece=radius;this.frames=this.frameTime=0;this.applyQuality();
   }
   private applyQuality(){
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio,(this.eyepiece?2.3:1.5)*this.quality));
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio,this.eyepiece?2.3:this.mobile?1.5:1.75)*this.quality);
     this.resize();
-    this.renderer.setScissorTest(this.eyepiece>0);
-    if(this.eyepiece)this.renderer.setScissor(innerWidth/2-this.eyepiece,innerHeight/2-this.eyepiece,this.eyepiece*2,this.eyepiece*2);
   }
   /** Lowers the resolution in steps while the average stays under 30 frames a second. */
   adaptQuality(seconds:number){
     if(seconds>.5)return;
     this.frameTime+=seconds;if(++this.frames<45)return;
     const average=this.frameTime/this.frames;this.frames=this.frameTime=0;
-    if(average>1/30&&this.quality>.5){this.quality*=.82;this.applyQuality();}
+    if(average>1/30&&this.quality>.6){this.quality*=.82;this.applyQuality();}
   }
   resize(){this.renderer.setSize(innerWidth,innerHeight);this.camera.aspect=innerWidth/innerHeight;this.camera.updateProjectionMatrix();}
-  render(aim:Aim,scoped:boolean,zoom:number,recoil:number,cycle:number,reload:number,time:number,dt:number) {
+  /** Bytes held on the graphics card, estimated from every buffer and texture, and the work of the last picture. */
+  stats(){
+    let bytes=this.eyepieceView.bytes;const seen=new Set<unknown>(),texture=(t:THREE.Texture|null|undefined)=>{if(!t||seen.has(t))return;seen.add(t);const i=t.image as {width?:number;height?:number}|undefined;bytes+=(i?.width??0)*(i?.height??0)*4*(t.generateMipmaps?1.33:1);};
+    this.scene.traverse(o=>{const m=o as THREE.Mesh;if(!m.geometry)return;if(m instanceof THREE.InstancedMesh)bytes+=m.instanceMatrix.array.byteLength+(m.instanceColor?.array.byteLength??0);
+      if(!seen.has(m.geometry)){seen.add(m.geometry);for(const a of Object.values(m.geometry.attributes))bytes+=(a as THREE.BufferAttribute).array.byteLength;bytes+=m.geometry.index?.array.byteLength??0;}
+      for(const s of Array.isArray(m.material)?m.material:[m.material])texture((s as THREE.MeshStandardMaterial).map);});
+    const size=this.renderer.getDrawingBufferSize(new THREE.Vector2());bytes+=size.x*size.y*8*5+this.sun.shadow.mapSize.x**2*4;
+    return {megabytes:bytes/1e6,triangles:this.work.triangles,calls:this.work.calls,width:size.x,height:size.y,quality:this.quality,buildMs:this.buildMs};
+  }
+  private buildMs=0;
+  private work={triangles:0,calls:0};
+  /** @param glass the eyepiece: its radius in CSS pixels, the dialled magnification, the eye behind it and the focus distance. */
+  render(aim:Aim,scoped:boolean,zoom:number,glass:{radius:number;zoom:number;eye:EyePosition;focus:number},recoil:number,cycle:number,reload:number,time:number,dt:number) {
     this.camera.fov=(scoped?scopeFov(zoom):58*Math.PI/180)*180/Math.PI;
     this.camera.rotation.order='YXZ';this.camera.rotation.set(aim.pitch+recoil*.006,-aim.yaw,0);this.camera.updateProjectionMatrix();
     this.rifle.visible=!scoped;this.rifle.position.z=-.25+recoil*.12;this.rifle.rotation.x=recoil*.08+reload*.65;
@@ -240,7 +265,28 @@ export class RangeScene {
     this.magazine.position.y=-reload*.25;this.flash.visible=recoil>.8&&!scoped;
     for(const [id,t] of this.vibrations){const age=time-t;this.plates[id].rotation.x=Math.sin(age*38)*.13*Math.exp(-age*3);if(age>3)this.vibrations.delete(id);}
     for(let i=this.particles.length-1;i>=0;i--){const p=this.particles[i];p.age+=dt;p.mesh.position.addScaledVector(p.v,dt);p.mesh.scale.multiplyScalar(1+dt*.5);(p.mesh.material as THREE.MeshBasicMaterial).opacity=Math.max(0,.45*(1-p.age/2));if(p.age>2){this.scene.remove(p.mesh);p.mesh.geometry.dispose();(p.mesh.material as THREE.Material).dispose();this.particles.splice(i,1);}}
-    this.renderer.render(this.scene,this.camera);
+    const pixels=innerHeight*this.renderer.getPixelRatio()/2/Math.tan(this.camera.fov*Math.PI/360);
+    this.camera.position.set(0,EYE,0);
+    if(scoped){
+      // The eye looks through one spot of the front lens; the reticle stays on the point at the focus distance.
+      const o=lensOffset(glass.zoom,glass.eye);
+      this.camera.rotation.x-=o.y/glass.focus;this.camera.rotation.y+=o.x/glass.focus;
+      this.camera.position.set(o.x*Math.cos(aim.yaw),EYE+o.y,o.x*Math.sin(aim.yaw));
+    }
+    // Nothing is close through a scope, and a far near-plane separates things at 2,000 m.
+    this.camera.near=scoped?8:.03;this.camera.updateProjectionMatrix();
+    if(this.alpine){
+      this.alpine.update(this.camera.position,{scoped,pixelsPerRadian:pixels});
+      // Sharp shadows where the player looks: around the bench, or around the target.
+      const size=scoped?clamp(glass.focus*this.camera.fov*Math.PI/180*.9,16,70):42,d=scoped?glass.focus:24;
+      const x=Math.sin(aim.yaw)*d,z=-Math.cos(aim.yaw)*d,shadow=this.sun.shadow,grid=2*size/shadow.mapSize.x*8,snap=(v:number)=>Math.round(v/grid)*grid;
+      this.sun.target.position.set(snap(x),snap(terrainHeight(x,z)),snap(z));this.sun.position.copy(this.sun.target.position).addScaledVector(SUN,250);
+      if(shadow.camera.right!==size){Object.assign(shadow.camera,{left:-size,right:size,top:size,bottom:-size});shadow.camera.updateProjectionMatrix();shadow.normalBias=size/900;}
+    }
+    this.renderer.info.autoReset=false;this.renderer.info.reset();
+    if(scoped)this.eyepieceView.render(this.renderer,this.scene,this.camera,glass.radius,glass.zoom,glass.eye,glass.focus);
+    else this.renderer.render(this.scene,this.camera);
+    this.work={triangles:this.renderer.info.render.triangles,calls:this.renderer.info.render.calls};
   }
   /** @param mark false when replaying: the plate already carries the mark. */
   impact(hit:Impact,time:number,mark=true) {

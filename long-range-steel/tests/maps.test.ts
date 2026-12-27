@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {MAPS,groundFor} from '../src/maps.ts';
-import {BallisticsAdapter,DEFAULT_CONDITIONS,sightAt,YARD} from '../src/ballistics.ts';
+import {BallisticsAdapter,DEFAULT_CONDITIONS,EYE,sightAt,YARD} from '../src/ballistics.ts';
 import {CARTRIDGES} from '../src/profiles.ts';
 import {collide,Flight,soundDelay} from '../src/physics.ts';
 
@@ -38,5 +38,17 @@ test('2500-yard flight and return sound remain separate and fire once at low fra
     const f=new Flight(path,hit,delay);let impacts=0,sounds=0;
     for(let t=0;t<hit.point.t+delay+dt;t+=dt){const e=f.advance(dt);impacts+=+e.impact;sounds+=+e.sound;}
     assert.equal(impacts,1);assert.equal(sounds,1);
+  }
+});
+
+test('Granite Pass: the bench sees every whole plate, plates stand on the ground, and the slope between grid points is walkable on the floor',()=>{
+  const map=MAPS[0],ground=groundFor(map);
+  for(const p of map.plates){
+    const base=ground(p.x,p.z);assert.ok(p.y-base>1.4&&p.y-base<2,`${p.yards} stands ${p.y-base} m up`);
+    for(const [u,v] of [[0,0],[-1,-1],[1,-1],[0,1]])for(let f=.004;f<.999;f+=.002){
+      const x=(p.x+u*p.width/2)*f,z=p.z*f,y=EYE+(p.y+v*p.height/2-EYE)*f;
+      assert.ok(y>ground(x,z)+.12,`${p.yards} yd hidden at ${(f*100).toFixed(1)}% by ${ground(x,z)-y} m`);
+    }
+    assert.ok(ground(p.x,p.z-10)>p.y+p.height/2,`${p.yards} has a bank behind it`);
   }
 });

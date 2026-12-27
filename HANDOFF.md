@@ -5,7 +5,8 @@ Updated 2026-12-27 by Claude Opus 5.6. Read this first, then `ASSESSMENT AND ROA
 ## State
 
 - **Decided by Daniel 2026-12-27: stay on the web, and support phones.** Unity is off the table.
-- The game runs on desktop and, in an emulated phone browser, by touch. 59 numerical tests, the build and eight browser suites pass.
+- The game runs on desktop and, in an emulated phone browser, by touch. 67 numerical tests, the build and nine browser suites pass.
+- **Stage 4 is done (2026-12-27):** `src\optics.ts` (eye box, parallax, turns, zero stop; no rendering), `src\eyepiece.ts` (draws blur and shadow), Granite Pass in `src\alpine-ground.ts` (shape, shared with the bullet) and `src\alpine.ts` (look), `src\noise.ts`. All generated, no downloads. The other ranges keep the old scenery in `src\scene.ts` until stage 7. `tests\scope-browser.mjs` measures the picture.
 - **Stage 3 is done (2026-12-27):** `src\wind.ts` (one seeded wind field for bullet, flags and meter), wind call and three wind modes in `src\main.ts`, flags in `src\scene.ts`. **The default wind is now unknown**; tests that need exact hits choose `steady`.
 - **Stage 2 is done (2026-12-27):** `src\dispersion.ts` (seeded spread, wobble, hit chance), `src\shots.ts` (shot records, replay, breakdown of a miss). `?seed=5` in the address fixes the session's seed.
 - Added 2026-12-27: `src\touch.ts` (all touch input), phone layout at the end of `src\style.css` under `body.touch`, true scope field on phones (`trueField`, `eyepieceZoom` in `src\ballistics.ts`), eyepiece-only rendering and automatic resolution in `src\scene.ts`, icons and manifest in `public\`.
@@ -52,7 +53,7 @@ Browser suites need the dev server, `BROWSER_CHANNEL=msedge`, and `TEST_URL` if 
 2. **Daniel:** not done, because auto mode blocked it on 2026-12-26:
    - correcting the `npm ci` lines in `CLAUDE.md` and `Start-game.cmd`, pointing `npm run build` and `preview` at `.local~\dist`, and a `Setup.cmd` that does the reinstall steps above
 3. Make the source readable without changing behaviour. It touches every line, so do it in its own commit.
-4. Next: roadmap stage 4, or stage 1's leftovers (cant control, transonic drag curves). Whether wind reading is too hard or too easy needs Daniel's play; **Changes and gusts** adjusts it.
+4. Next: roadmap stage 5, or stage 1's leftovers (cant control, transonic drag curves). Whether wind reading is too hard or too easy needs Daniel's play; **Changes and gusts** adjusts it.
 5. Real bullet lengths and real dope. Current lengths are estimates.
 6. LGPL notice for `bclibc` before the APK is given to anyone else or anything is published.
 7. A row for `LANES.md`, proposed to Daniel, not added:
@@ -66,6 +67,9 @@ Browser suites need the dev server, `BROWSER_CHANNEL=msedge`, and `TEST_URL` if 
 - Browsers send no `click` for a second finger. Anything used while another thumb is down must act on pointer events (see `touch.ts`).
 - In the browser tests, a DevTools `touchEnd` lists the fingers being lifted, not the ones that stay.
 
+- Do not edit `src\` while browser suites run: the dev server reloads the page and they fail.
+- Granite Pass's ground may only dip below `valleyFloor`; anything higher can hide a plate. `maps.test.ts` checks it.
+- Headless Edge picks the slow Intel graphics unless started with `--force_high_performance_gpu`.
 - `DragModelMultiBC` writes into the drag table it is given. Always pass a copy.
 - The solver's `Vacuum` atmosphere hangs.
 - Spin drift is silently zero unless both twist and bullet length are given.

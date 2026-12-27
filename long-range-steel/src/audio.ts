@@ -17,6 +17,8 @@ export class RangeAudio {
     const c=this.ctx,o=c.createOscillator(),g=c.createGain(),t=c.currentTime+delay;o.type=type;o.frequency.setValueAtTime(freq,t);o.frequency.exponentialRampToValueAtTime(freq*.88,t+duration);g.gain.setValueAtTime(volume,t);g.gain.exponentialRampToValueAtTime(.0001,t+duration);o.connect(g);g.connect(this.master);o.start(t);o.stop(t+duration);
   }
   fire(){this.noise(.3,1.4,6500);this.tone(100,.25,.6);this.tone(64,.6,.22,.07);}
+  /** One turret click; a full turn sounds heavier. */
+  click(turn=false){this.noise(.018,turn?.3:.16,turn?2600:5200);this.tone(turn?900:1900,.018,turn?.07:.035);}
   bolt(){this.noise(.12,.3,4200);this.tone(700,.045,.08);this.tone(1100,.04,.08,.13);}
   reload(){this.noise(.35,.2,1800);this.tone(360,.1,.14);this.tone(720,.09,.12,.65);}
   steel(distance:number){const volume=Math.max(.1,.65/(1+distance/350));[793,1211,1873,2933].forEach((f,i)=>this.tone(f,2.2-i*.25,volume/(i+1)));this.noise(.06,volume*.2,6000);}

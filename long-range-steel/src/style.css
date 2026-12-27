@@ -160,3 +160,14 @@ body:not(.touch).reading-wind .range-card{max-height:calc(100vh - 235px)}
 #app-update input{display:block;width:100%;margin-top:6px;font-size:16px;min-height:42px}
 #app-update button{min-height:42px;padding:0 14px;font-size:12px}
 #update-install{width:100%;background:#8a6d3f}
+
+/* Turns and zero stop, parallax knob, speed readout. */
+.turret #turn{float:right;font:normal 9px monospace;letter-spacing:.5px;color:var(--accent)}
+.focus{border-top:1px solid var(--line);padding:9px 0;display:flex;align-items:center;gap:6px}.focus span{font:8px monospace;color:#9aa98e;letter-spacing:.5px;flex:1}.focus b{font:18px Georgia,serif;min-width:44px;text-align:center}.focus button{width:26px;height:26px}
+.touch .focus{padding:5px 0;gap:3px}.touch .focus span{font-size:0}.touch .focus span:before{content:'FOCUS';font-size:10px}.touch .focus b{font-size:15px;min-width:36px}.touch .focus button{width:40px;height:36px;font-size:17px}
+#speed{position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:9;font:10px monospace;color:#e4e7dc;background:#0009;padding:3px 8px;pointer-events:none}
+.touch .zoom{display:none!important}#touch-zoom-label{position:fixed;right:calc(var(--r) + 94px);bottom:calc(var(--b) + 106px);width:58px;text-align:center;font:17px Georgia,serif;color:#e4e7dc;text-shadow:0 1px 4px #000}
+@media(orientation:landscape) and (max-height:430px){.touch #reset-turrets{display:none}.touch .focus{padding:3px 0 0;margin-top:3px}}
+@media(orientation:landscape) and (max-height:388px){.touch .turret button{height:34px}.touch .turret{padding-bottom:1px}.touch .focus button{height:34px}.touch .focus{padding:2px 0 0;margin-top:1px}.touch .scope-settings{padding:4px 10px;top:calc(var(--t) + 44px)}}
+@media(orientation:landscape) and (max-height:388px){.touch #challenge-progress{display:none}}
+.touch .scope-settings{width:168px}.touch .focus button{flex:none;width:38px}.touch .focus b{min-width:30px;flex:none}.touch .focus span{min-width:0}

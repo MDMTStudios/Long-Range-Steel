@@ -93,9 +93,26 @@ Game settings, not measurements: 25% variation, cross-wind gusts at 0.8 of along
 
 `tests/apk-update.mjs` passed on an Android 15 emulator on 2026-12-27: an older build replaced itself with a newer one without a tap, and kept its settings and key. A wrong key and a damaged download (SHA-256) are refused, the key is not sent on when GitHub redirects to its file server and cannot be read by the page, nothing installs without Android's permission, and a session with shots is not interrupted. The test uses its own two builds and a stand-in for GitHub.
 
-## Phone scope field of view
+## Scope optics (added 2026-12-27)
 
-`tests/optics.test.ts`: the field across the phone eyepiece is 18.7 ft at 5× and 4.92 ft at 25× at 100 yd, on four screen shapes, with the reticle at the same scale. Reference: Nightforce ATACR 5-25x56 F1, as listed by [Adorama](https://www.adorama.com/nfc553.html) and [Brownells](https://www.brownells.com/optics/scopes/rifle-scopes/atacr-5-25x56mm-f1-ffp-illuminated-rifle-scope), read through a search summary rather than the maker's own sheet. Magnifications in between are interpolated by a power law. The desktop scope still uses the original, wider field.
+`src/optics.ts`, tested in `tests/optics.test.ts`, and measured from screenshots by `tests/scope-browser.mjs`.
+
+| Check | Reference | Result |
+|---|---|---|
+| Reticle size in the finished picture, 300 to 1,900 yd, 12x and 25x | Plate edges found in the pixels, against the angle the plate really fills | within 0.01 mil (limit 1.6 pixels at twice normal resolution) |
+| Field of view | [Published](https://www.opticsplanet.com/nightforce-atacr-5-25x56mm-f1-zerostop-riflescope.html) 4.92 ft at 100 yd at 25x: 16.4 mil | 16.4 mil |
+| Exit pupil | Same listing: 8.3 mm at 5x, 2.3 mm at 25x | 8.3 and 2.24 mm |
+| Parallax | Largest error = half the lens x (target - setting) / setting; [worked example](https://www.airgunnation.com/goto/post?id=1928523), 40 mm lens set at 100 yd, 15.00 mm at 25 yd | exact; plate moves over the reticle as predicted within 0.01 mil in screenshots |
+| Scope shadow | Overlap of exit pupil and a 3 mm eye pupil, checked by counting points | 0.01 mm2 |
+| Lines of sight on Granite Pass | Four points on every plate, every 0.2% of the way, over the drawn ground | clear by more than 0.12 m |
+
+Speed and memory on the laptop (RTX 3050 Ti, 2880 x 1920 pixels): 60 frames a second in the open view and 133 through the scope; about 600 MB of graphics memory, estimated from buffer and texture sizes, not read from the driver. On the laptop's built-in Intel graphics at 1440 x 900 it ran at about 30 to 40 through the scope, after lowering its own resolution. **A real phone has not been measured.**
+
+Game settings, not measurements: how far the head drifts (0.3 mm sideways, 3 mm back), how it lags a swing, and how far recoil throws it. The parallax formula comes from shooters' forums and agrees with the geometry; no primary source was found. Turns of 12 mil are from a partly readable Nightforce sheet. Not modelled: distortion, colour fringes, mirage, exact lens layout.
+
+## Scope field of view
+
+`tests/optics.test.ts`: the field across the eyepiece is 18.7 ft at 5× and 4.92 ft at 25× at 100 yd, on four screen shapes, with the reticle at the same scale. Reference: Nightforce ATACR 5-25x56 F1, as listed by [Adorama](https://www.adorama.com/nfc553.html) and [Brownells](https://www.brownells.com/optics/scopes/rifle-scopes/atacr-5-25x56mm-f1-ffp-illuminated-rifle-scope), read through a search summary rather than the maker's own sheet. Magnifications in between are interpolated by a power law. The desktop scope still uses the original, wider field.
 
 ## Browser checks
 

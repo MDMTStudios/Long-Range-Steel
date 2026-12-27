@@ -15,6 +15,8 @@ export interface TouchActions {
   dial(elevation: number, windage: number): void;
   /** Change the wind call, mph, right positive. */
   call(step: number): void;
+  /** Turn the parallax knob; positive is farther. */
+  focus(steps: number): void;
 }
 
 const REPEAT_DELAY = 350, REPEAT_EVERY = 70, FAST_AFTER = 1400;
@@ -77,6 +79,8 @@ export class TouchControls {
     this.press('#touch-zoom-out', () => a.zoom(-1), true);
     this.press('#call-left', size => a.call(-size), true, [.5, 1]);
     this.press('#call-right', size => a.call(size), true, [.5, 1]);
+    this.press('[data-dial="f-"]', size => a.focus(-size), true, [1, 3]);
+    this.press('[data-dial="f+"]', size => a.focus(size), true, [1, 3]);
     for (const [name, e, w] of [['e+', 1, 0], ['e-', -1, 0], ['w+', 0, 1], ['w-', 0, -1]] as const)
       this.press(`[data-dial="${name}"]`, size => a.dial(e * size, w * size), true, [0.1, 1]);
 
