@@ -157,3 +157,21 @@ The numerical tests validate timing and geometry; they do not establish real-wor
 A replacement steel sample was generated with Sound, but its local save failed with a folder-access denial before either source file could be written. The sample was not auditioned or bundled. The existing procedural steel sound remains unchanged; sound-delay tests validate scheduling only.
 
 Final map suite also passed against the production build on port 5174 after label spacing changes. Gameplay and equipment regression suites passed against the development server from the new folder, with no browser console errors.
+
+## Campaign mission 1: a shot from a moving cabin (added 2026-12-27)
+
+`tests/mission.test.ts` (skipped when `public/campaign/` is absent), 6 tests:
+
+- **Rules** (`src/mission/ride.ts`): the checks GPT wrote with the level, ported: each window opens and closes on its millisecond, one shot settles a target, a miss or a timeout at the captain fails at once, a hit there wins only when the ride ends, dropped frames cannot skip a result.
+- **Moving shooter** (`src/mission/shot.ts`): the bullet is flown by the one ballistics adapter in the cabin's frame, where still air blows backwards at the cabin's speed, and the path is then carried with the cabin. For a cabin at constant velocity this is exact (Galilean relativity). Reference for the result: drag acts along the bullet's velocity through the air, so over the ground the bullet keeps its direction and travels sideways by distance x cabin speed / muzzle velocity (the lag rule, Didion: deflection = wind x (time - distance / muzzle velocity), seen from the other frame). Checked at 15, 50, 90 and 300 m to 1.5 mm, and always less than the cabin itself travels in the flight time. The cabin's 0.3 m/s climb is applied by the same rule, because the solver's wind is horizontal only; checked to 2 mm.
+- **Lead**: aimed straight at a walking man, the miss equals (cabin speed - his speed, across the line of sight) x flight time, within 4% + 12 mm, for all eight targets. The aim solved with that lead hits each of them in the chest; without lead it misses wherever the miss exceeds the body's half width.
+- **Late and blocked bullets**: a bullet that arrives after the man has left sight, or that meets a wall first, hits nobody.
+- A man is a capsule 1.8 m tall and 0.44 m wide for the bullet; hits are not scored by body part. Town, water and vehicles stop bullets by ray tests against the drawn triangles, in chords of about 5 m (the path bends 0.05 mm over that).
+
+Not modelled in the mission: wind (taken as calm), cabin sway, parallax and focus of the scope at these short distances, the sound of the hit, and the sounds the level's cue sheet describes.
+
+`tests/mission-browser.mjs` plays it in the page: briefing, pause, all eight targets hit by led shots and falling, the win screen, then a second ride with a missed patrolman, a shot at nobody and a missed captain; the win is kept; the range works afterwards; on a phone the buttons fire, zoom, raise the scope and pause, and a drag turns the view. Passed 2026-12-27 in Edge. Not measured: speed on a real phone (the town is 87,000 triangles with 17 textures).
+
+## Phone turrets and focus steps (2026-12-27)
+
+`tests/mobile-browser.mjs`: on five phone sizes the two turrets are on screen, thumb sized, on top and clear of every other control; a drag of 41 px to the right dials 0.3 mil up, 14 px back one click down, 66 px left on the windage turret 0.5 mil left, and a resting finger changes nothing. `tests/scope-browser.mjs`: the parallax knob moves 300 to 400 to 300, from 250 to the next mark either way, and stops at 100.

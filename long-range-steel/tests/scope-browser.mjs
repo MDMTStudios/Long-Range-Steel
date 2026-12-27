@@ -40,7 +40,7 @@ try{
   assert.equal((await state()).aim.elevation,-.5,'zero stop');assert.match(await page.locator('#toast').innerText(),/zero stop/i);
   await page.evaluate(()=>window.__steel.setAim({elevation:11.9}));await page.keyboard.press('ArrowUp');await page.keyboard.press('ArrowUp');
   assert.equal(await page.locator('#turn').innerText(),'TURN 2 · 0.1');
-  await page.evaluate(()=>window.__steel.setFocus(300));await page.keyboard.press('KeyE');assert.equal((await state()).focus,315);await page.keyboard.press('KeyQ');assert.ok(Math.abs((await state()).focus-300)<1e-9);
+  await page.evaluate(()=>window.__steel.setFocus(300));await page.keyboard.press('KeyE');assert.equal((await state()).focus,400);await page.keyboard.press('KeyQ');assert.equal((await state()).focus,300);await page.evaluate(()=>window.__steel.setFocus(250));await page.keyboard.press('KeyE');assert.equal((await state()).focus,300,'from between two marks to the next one');await page.evaluate(()=>window.__steel.setFocus(250));await page.keyboard.press('KeyQ');assert.equal((await state()).focus,200);for(let i=0;i<4;i++)await page.keyboard.press('KeyQ');assert.equal((await state()).focus,100,'100 yards is the nearest mark');await page.evaluate(()=>window.__steel.setFocus(300));
   await page.keyboard.press('Space');for(let i=0;i<13;i++)await page.mouse.wheel(0,-1);assert.equal((await state()).zoom,25);
   const plates=[[0,300,16],[2,700,24],[4,1100,36],[8,1900,52]];
   const aimAt=async(id,focus,eye)=>{await page.evaluate(([id,focus,eye])=>{const s=window.__steel;s.setAim({...s.sightAt(id),elevation:0,windage:0});s.setFocus(focus);s.setEye(eye);},[id,focus,eye]);return page.evaluate(id=>window.__steel.sightAt(id),id);};

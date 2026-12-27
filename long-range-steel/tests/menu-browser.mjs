@@ -20,7 +20,7 @@ try {
   // By keyboard alone: into each screen, and Escape back to where it was opened.
   for (const name of ['campaign', 'settings']) { await page.locator('#open-' + name).focus(); await key('Enter'); await at(name); await key('Escape'); await at('home'); assert.equal(await focus(), 'open-' + name); }
   await key('Escape'); await at('home');
-  await page.locator('#open-campaign').click(); await page.locator('#campaign-training').click(); await at('training'); assert.equal(await focus(), 'begin'); await key('Escape'); await at('home');
+  await page.locator('#open-campaign').click(); await at('campaign'); assert.equal(await focus(), 'campaign-start'); await key('Escape'); await at('home');
   await page.locator('#open-settings').click(); assert.equal(await focus(), 'tab-rifles');
   for (const tab of ['graphics', 'sound', 'realism', 'controls', 'dlc', 'rifles']) { await key('ArrowRight'); assert.equal(await focus(), 'tab-' + tab); assert.deepEqual(await page.locator('[role=tabpanel]:visible').evaluateAll(l => l.map(e => e.id)), ['settings-' + tab]); if (tab !== 'rifles') await page.screenshot({ path: `screenshots/34-settings-${tab}.png` }); }
   assert.match(await page.locator('#settings-rifle').innerText(), /LR-01/);

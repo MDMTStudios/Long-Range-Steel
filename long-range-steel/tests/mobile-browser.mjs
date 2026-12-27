@@ -29,7 +29,7 @@ async function phone(name, width, height) {
   };
 }
 
-const BUTTONS = ['#fire-button', '#touch-steady', '#touch-scope', '#touch-reload', '#touch-review', '#touch-zoom-in', '#touch-zoom-out', '#touch-prev', '#touch-next', '#menu-button', '#call-left', '#call-right', '[data-dial="e+"]', '[data-dial="e-"]', '[data-dial="w+"]', '[data-dial="w-"]', '[data-dial="f+"]', '[data-dial="f-"]'];
+const BUTTONS = ['#fire-button', '#touch-steady', '#touch-scope', '#touch-reload', '#touch-review', '#touch-zoom-in', '#touch-zoom-out', '#touch-prev', '#touch-next', '#menu-button', '#call-left', '#call-right', '#knob-e', '#knob-w', '[data-dial="f+"]', '[data-dial="f-"]'];
 /** Every control is on screen, large enough for a thumb, on top, and clear of the others. */
 async function checkLayout(p) {
   const boxes = await p.page.evaluate(list => list.map(q => {
@@ -95,10 +95,13 @@ async function play(name, width, height, files, full) {
     await p.move(1, [cx - 40, cy]); await p.move(2, [cx + 40, cy]); await p.up(1); await p.up(2);
     await p.until(z => window.__steel.state().zoom === z, before.zoom);
 
-    // Turrets: a tap is one click; holding spins and stops on release.
-    await p.tap('[data-dial="e+"]'); await p.until(() => window.__steel.state().aim.elevation === .1);
-    await p.down(1, await p.at('[data-dial="w-"]')); await p.until(() => window.__steel.state().aim.windage <= -.5); await p.up(1);
-    const held = (await state()).aim.windage; await page.waitForTimeout(300); assert.equal((await state()).aim.windage, held);
+    // Turrets: dragging to the right dials up (or right), 13 pixels a click; a finger that rests changes nothing.
+    const drag = async (selector, pixels) => { const [x, y] = await p.at(selector); await p.down(1, [x, y]); for (let i = 1; i <= 8; i++) await p.move(1, [x + pixels * i / 8, y]); return [x + pixels, y]; };
+    await drag('#knob-e', 41); await p.up(1); await p.until(() => window.__steel.state().aim.elevation === .3);
+    await drag('#knob-e', -14); await p.up(1); await p.until(() => window.__steel.state().aim.elevation === .2);
+    await drag('#knob-e', -14); await p.up(1); await drag('#knob-e', -14); await p.up(1); await p.until(() => window.__steel.state().aim.elevation === 0);
+    await drag('#knob-w', -66); await p.until(() => window.__steel.state().aim.windage === -.5);
+    const held = (await state()).aim.windage; await page.waitForTimeout(300); assert.equal((await state()).aim.windage, held); await p.up(1);
 
     // Choose 500 yd, dial the solution, hold steady with one thumb and fire with the other.
     await p.tap('#touch-next'); await p.until(() => window.__steel.state().selected === 1 && window.__steel.state().solution);
@@ -139,6 +142,6 @@ try {
     })(),
   ]);
   assert.deepEqual(errors, []);
-  const report = { passed: true, screens: done, checks: ['control size, reach and overlap', 'aim', 'pinch', 'turret tap and hold', 'steady and fire with two thumbs', '500 yd hit', 'review', 'reload', 'pause releases touches'], errors };
+  const report = { passed: true, screens: done, checks: ['control size, reach and overlap', 'aim', 'pinch', 'turret drag', 'steady and fire with two thumbs', '500 yd hit', 'review', 'reload', 'pause releases touches'], errors };
   await writeFile('screenshots/mobile-browser-report.json', JSON.stringify(report, null, 2)); console.log(JSON.stringify(report));
 } finally { await browser.close(); }

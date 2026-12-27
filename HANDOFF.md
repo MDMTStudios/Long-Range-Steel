@@ -76,3 +76,13 @@ Browser suites need the dev server, `BROWSER_CHANNEL=msedge`, and `TEST_URL` if 
 - The solver's `Vacuum` atmosphere hangs.
 - Spin drift is silently zero unless both twist and bullet length are given.
 - Wind bearings describe where the air is going, not where it comes from.
+- The campaign's files in `long-range-steel\public\campaign\` are ignored by git and left out of the app unless `LRS_CAMPAIGN=1`. `npm run build` and the dev server do include them. Never publish them without Daniel's word.
+- In the mission, run the ride's clock (`__mission.freeze()`) to a stop before aiming and firing in a test: the cabin moves 3 mm every millisecond.
+
+## 2026-12-27, later: campaign mission 1, phone turrets, focus steps
+
+- **Daniel's decisions:** the campaign is GPT's *Ferry Nine*; only mission 1 for now; the targets are people (this lifts the brief's "steel plates and paper" rule for the campaign, not for Training).
+- **Built, committed locally, not pushed, not released:** mission 1 *Dead Air* (`src/mission/ride.ts` rules, `shot.ts` bullet from the moving cabin, `play.ts` scene and controls), the Campaign screen, phone turrets drawn from behind and dialled by dragging (`src/knob.ts`), parallax in steps of 100 yards. See `CAMPAIGN PLAN.md`, `long-range-steel\README.md` and `VERIFICATION.md`.
+- **Checked:** 83 numerical tests, type check, production build, and all eleven browser suites in Edge. Not checked: anything on a real phone; the Android app was not rebuilt.
+- **Open with Daniel:** may the campaign's files be published (the app on his phone cannot have the mission otherwise); a real recording of a bullet on steel for the plate sound (none found with a usable licence that is clearly a rifle on a hanging plate: he records one, or approves a stopgap download from Freesound, candidates 43379 CC BY 3.0 and 372185 CC0).
+

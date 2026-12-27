@@ -12,6 +12,7 @@ import type {BallisticProfile} from './profiles';
 import {YARD,eyepieceZoom,scopeFov} from './ballistics';
 import {Head,ZERO_STOP,turret,type EyePosition} from './optics';
 import {TouchControls} from './touch';
+import {bindKnob,drawKnob} from './knob';
 import {DEFAULT_SPREAD,NO_DRAW,STEADY,drawShot,wobble,type Spread} from './dispersion';
 import {breakdown,flyShot,heldAim,type Breakdown,type ShotRecord} from './shots';
 import {WindField,surpriseWind,windBearing,windSpeed,type WindVector,windConditions} from './wind';
@@ -64,11 +65,11 @@ $('app').innerHTML=`
     <section id="review" class="panel hidden"><div class="eyebrow"><span id="review-title">LAST SHOT</span> <span class="key">V / REVIEW</span></div><strong id="review-result">No shot recorded</strong><div id="review-data">Fire a round to inspect its flight.</div><svg id="review-chart" viewBox="0 0 300 72" aria-label="Previous trajectory side profile"></svg><small>PROFILE: HEIGHT EXAGGERATED · WORLD PATH: TRUE SCALE</small><div class="review-buttons"><button id="review-prev" aria-label="Previous shot">‹<span class="key"> ,</span></button><button id="review-replay">REPLAY<span class="key"> P</span></button><button id="review-next" aria-label="Next shot">›<span class="key"> .</span></button></div></section>
     <footer><div class="score"><span class="eyebrow" id="mode-label">FREE PRACTICE</span><strong><span id="hits">0</span><small>HITS</small><span id="shots">0</span><small>SHOTS</small><span id="misses">0</span><small>MISSES</small></strong><span id="challenge-progress">0 / ${PLATES.length} PLATES</span></div><button id="hud-equipment" class="hud-button">C · EQUIPMENT</button><div class="controls-strip"><span><kbd>F</kbd> FIRE</span><span><kbd>SPACE</kbd> SCOPE</span><span><kbd>SHIFT</kbd> STEADY</span><span><kbd>↑ ↓ ← →</kbd> TURRETS</span><span><kbd>R</kbd> RELOAD</span><span><kbd>V</kbd> REVIEW</span></div><div class="ammo"><div id="rounds">● ● ● ● ●</div><b id="ammo-count">05</b><span id="ammo-meta">/ 05<br>.308 WIN</span></div></footer>
   </div>
-  <div id="touch-controls" class="hidden"><div class="touch-left"><button id="touch-steady">STEADY<small>HOLD</small></button><button id="touch-scope">SCOPE</button></div><div class="touch-targets"><button id="touch-prev" aria-label="Previous plate">‹</button><button id="touch-next" aria-label="Next plate">›</button></div><div class="touch-right"><button id="touch-zoom-out" aria-label="Zoom out">−</button><button id="touch-zoom-in" aria-label="Zoom in">+</button><b id="touch-zoom-label"></b><button id="touch-review">REVIEW</button><button id="touch-reload">RELOAD<small id="touch-ammo"></small></button></div></div>
+  <div id="touch-controls" class="hidden"><canvas id="knob-e" class="knob" role="slider" tabindex="0" aria-label="Elevation turret. Drag right to dial up, left to dial down."></canvas><canvas id="knob-w" class="knob" role="slider" tabindex="0" aria-label="Windage turret. Drag right to dial right, left to dial left."></canvas><div class="touch-left"><button id="touch-steady">STEADY<small>HOLD</small></button><button id="touch-scope">SCOPE</button></div><div class="touch-targets"><button id="touch-prev" aria-label="Previous plate">‹</button><button id="touch-next" aria-label="Next plate">›</button></div><div class="touch-right"><button id="touch-zoom-out" aria-label="Zoom out">−</button><button id="touch-zoom-in" aria-label="Zoom in">+</button><b id="touch-zoom-label"></b><button id="touch-review">REVIEW</button><button id="touch-reload">RELOAD<small id="touch-ammo"></small></button></div></div>
   <button id="fire-button" class="fire-action hidden">FIRE <small>CLICK / F</small></button><div id="toast" role="status"></div><div id="speed" class="hidden"></div>
   <div id="menu" class="menu" data-screen="home">
-    <section class="intro screen-home"><div class="eyebrow"><span class="live-dot"></span> THE LONG GAME</div><h1>Read the wind. <br>Find your mark.</h1><nav class="main-menu" aria-label="Main menu"><button id="open-campaign"><b>CAMPAIGN</b><span>In preparation</span></button><button id="open-training"><b>TRAINING</b><span id="training-note">Any range, any wind, your own pace</span></button><button id="open-settings"><b>SETTINGS</b><span>Rifles, graphics, sound, realism, DLC</span></button></nav></section>
-    <section class="page panel screen-campaign"><div class="page-head"><button class="back" data-back>‹ MAIN MENU</button><h2>Campaign</h2></div><p>The campaign is still being built. It will be a season of matches on steel and paper, starting near and calm on Dust Basin and ending at 2,500 yards on Granite Pass.</p><p>Until then, Training has every range.</p><button id="campaign-training" class="primary">GO TO TRAINING <span>↗</span></button></section>
+    <section class="intro screen-home"><div class="eyebrow"><span class="live-dot"></span> THE LONG GAME</div><h1>Read the wind. <br>Find your mark.</h1><nav class="main-menu" aria-label="Main menu"><button id="open-campaign"><b>CAMPAIGN</b><span id="campaign-note">Ferry Nine · Mission 1</span></button><button id="open-training"><b>TRAINING</b><span id="training-note">Any range, any wind, your own pace</span></button><button id="open-settings"><b>SETTINGS</b><span>Rifles, graphics, sound, realism, DLC</span></button></nav></section>
+    <section class="page panel screen-campaign"><div class="page-head"><button class="back" data-back>‹ MAIN MENU</button><h2>Campaign</h2></div><div class="eyebrow">FERRY NINE</div><h3>01 · Dead Air</h3><p>The gondola from the harbor to the upper station: three minutes, seven patrols, and Captain Sorn at the top with the radio case that can trace your brother's voice.</p><p id="campaign-status" class="note"></p><button id="campaign-start" class="primary">START MISSION <span>↗</span></button><p class="note">The other nine missions are not built yet. The mission uses your rifle from Settings.</p></section>
     <section class="intro screen-training"><div class="page-head"><button class="back" data-back>‹ MAIN MENU</button><h1 id="training-title">${ACTIVE_MAP.name}</h1></div><p class="intro-text">${ACTIVE_MAP.description}</p><div class="range-facts"><div><strong>${mapRange(ACTIVE_MAP)}</strong><span>YARDS OF OPEN COUNTRY</span></div><div><strong id="loadout-summary">.308 / 168 gr</strong><span id="rifle-label">LR-01 RANGE BOLT</span></div></div><label class="map-picker">CHOOSE YOUR RANGE<select id="map-select" aria-label="Choose range">${MAPS.map(m=>`<option value="${m.id}" ${m.id===ACTIVE_MAP.id?'selected':''}>${m.name} · ${m.plates.length} targets · ${m.plates.at(-1)!.yards.toLocaleString()} yd</option>`).join('')}</select><small>Changing ranges starts a fresh session.</small></label><div class="mode-choice"><button id="practice" class="selected">FREE PRACTICE</button><button id="challenge">PLATE CHALLENGE</button></div><button id="equipment-button" class="equipment-launch">RIFLE / CARTRIDGE / RETICLE <span>CONFIGURE ↗</span></button><button id="begin" class="primary" disabled>INITIALIZING BALLISTICS <span>↗</span></button><button id="restart" class="text-button hidden">RESTART SESSION</button><p id="engine-state" class="engine-state">Loading the WebAssembly solver…</p></section>
     <section class="menu-settings panel screen-training"><div class="eyebrow">RANGE CONDITIONS <span>EDIT BETWEEN SHOTS</span></div><fieldset id="conditions"><label>Wind<select id="wind-mode"><option value="unknown">Unknown · read the flags</option><option value="set">Your average · changes and gusts</option><option value="steady">Steady and known · practice</option></select></label><div id="wind-known"><label>Wind speed <span>mph</span><input id="wind-speed" type="range" min="0" max="20" step=".5"><output id="wind-output"></output></label><label>Wind travels<select id="wind-direction"><option value="90">Left → right</option><option value="270">Right → left</option><option value="180">Toward shooter (headwind)</option><option value="0">Downrange (tailwind)</option><option value="45">Downrange + right</option><option value="225">Uprange + left</option></select></label></div><label id="wind-variation-row">Changes and gusts <span>%</span><input id="wind-variation" type="range" min="0" max="50" step="5"><output id="variation-output"></output></label><div class="condition-grid"><label>Temperature °C<input id="temperature" type="number" min="-10" max="40" step="1"></label><label>Station hPa<input id="pressure" type="number" min="800" max="1050" step=".25"></label><label>Humidity %<input id="humidity" type="number" min="0" max="100" step="5"></label></div></fieldset><button id="training-settings" class="text-button">REALISM, GRAPHICS AND SOUND ›</button><p id="solver-credit" class="solver-credit">G7 POINT-MASS SOLVER · JS-BALLISTICS<br>100 YD ZERO · 1.5 IN SIGHT HEIGHT</p></section>
     <section class="page panel screen-settings"><div class="page-head"><button class="back" data-back>‹ BACK</button><h2>Settings</h2></div>
@@ -78,10 +79,10 @@ $('app').innerHTML=`
       <div id="settings-sound" role="tabpanel" aria-labelledby="tab-sound"><label>Volume<input id="volume" type="range" min="0" max="100" step="5"><output id="volume-output"></output></label><div class="toggles"><label><input id="mute" type="checkbox"> Mute audio</label></div></div>
       <div id="settings-realism" role="tabpanel" aria-labelledby="tab-realism"><div class="toggles"><label><input id="sway" type="checkbox"> Breathing sway</label><label><input id="spread" type="checkbox"> Shot spread</label><label><input id="eyebox" type="checkbox"> Eye position</label><label><input id="guidance-toggle" type="checkbox"> Calculated guidance</label><label><input id="tracer" type="checkbox"> Visual tracer</label><label><input id="vapor" type="checkbox"> Vapor trail</label></div>
         <h3>BALLISTIC EFFECTS</h3><fieldset id="physics"><div class="toggles physics-toggles"><label><input id="spinDrift" type="checkbox"> Spin drift</label><label><input id="aerodynamicJump" type="checkbox"> Aerodynamic jump</label><label><input id="coriolis" type="checkbox"> Earth rotation</label><label><input id="steppedBc" type="checkbox"> BC by speed</label></div><div class="condition-grid"><label>Latitude °N<input id="latitudeDeg" type="number" min="-90" max="90" step="1"></label><label>Range bearing °<input id="bearingDeg" type="number" min="0" max="359" step="1"></label><label>Powder fps / °C<input id="powderFpsPerC" type="number" min="0" max="10" step=".1"></label></div><p id="physics-note" class="physics-note"></p></fieldset><h3>SHOT SPREAD</h3><div id="spread-settings"><div class="condition-grid"><label>Velocity SD fps<input id="velocitySdFps" type="number" min="0" max="60" step="1"></label><label>5-shot group MOA<input id="groupMoa" type="number" min="0" max="5" step=".05"></label><label>Wobble mil<input id="wobbleMil" type="number" min="0" max=".5" step=".01"></label></div><p class="physics-note">Shot spread covers velocity and rifle precision. Wobble follows the sway switch and is five times smaller while you hold steady.</p></div></div>
-      <div id="settings-controls" role="tabpanel" aria-labelledby="tab-controls"><div class="touch-help"><p>Drag on the range: aim · Pinch or + / −: zoom<br>Hold STEADY with one thumb, tap FIRE with the other<br>Tap an arrow on the turret for 0.1 mil; hold it to spin<br>PARALLAX − / +: sharpen the picture at your distance<br>‹ › choose the plate shown on the card<br>− / + on the card: your wind call · Tap METER to use its reading</p></div><div class="key-help"><p>Mouse / drag to aim · Click or F to fire<br>Space / right click: scope · Wheel: 5–25×<br>Q / E: parallax closer / farther<br>Shift: steady · Arrow keys: 0.1 mil turrets<br>1–9: select plate · [ / ]: previous / next<br>Z: zero turrets<br>N / M: wind call left / right · B: call the meter<br>R: reload · V: shot review · , / . : other shots · P: replay<br>H: hide cards<br>C: rifle / cartridge / reticle<br>Escape: pause & release mouse<br>In scope, fine aim with I / J / K / L.</p></div></div>
+      <div id="settings-controls" role="tabpanel" aria-labelledby="tab-controls"><div class="touch-help"><p>Drag on the range: aim · Pinch or + / −: zoom<br>Hold STEADY with one thumb, tap FIRE with the other<br>Drag a turret to the right to dial up (or right), to the left to dial down (or left): 0.1 mil a click<br>PARALLAX − / +: sharpen the picture at your distance<br>‹ › choose the plate shown on the card<br>− / + on the card: your wind call · Tap METER to use its reading</p></div><div class="key-help"><p>Mouse / drag to aim · Click or F to fire<br>Space / right click: scope · Wheel: 5–25×<br>Q / E: parallax closer / farther<br>Shift: steady · Arrow keys: 0.1 mil turrets<br>1–9: select plate · [ / ]: previous / next<br>Z: zero turrets<br>N / M: wind call left / right · B: call the meter<br>R: reload · V: shot review · , / . : other shots · P: replay<br>H: hide cards<br>C: rifle / cartridge / reticle<br>Escape: pause & release mouse<br>In scope, fine aim with I / J / K / L.</p></div></div>
       <div id="settings-dlc" role="tabpanel" aria-labelledby="tab-dlc"><h3>CAMPAIGNS</h3><p id="dlc-list">No campaigns to download yet.</p><p class="note">Campaigns you can download will be listed here, with their size. You will be able to delete their files from this device here too.</p></div>
     </section>
-  </div><div id="error" class="hidden" role="alert"></div>`;
+  </div><div id="mission" class="hidden"></div><div id="error" class="hidden" role="alert"></div>`;
 
 function createAdapter(profile:BallisticProfile){
   const {spinDrift,aerodynamicJump,coriolis,steppedBc,latitudeDeg,bearingDeg,powderFpsPerC}=prefs.physics;
@@ -152,7 +153,7 @@ function updateHUD(){
   sessionBusy(shots>0);
   const p=PLATES[selected];$('range-distance').textContent=p.yards.toLocaleString();$('plate-size').textContent=`${Math.round(p.width/.0254)} IN · ${p.shape.toUpperCase()}`;
   $('target-buttons').innerHTML=PLATES.map(t=>`<button data-target="${t.id}" class="${t.id===selected?'active':''} ${hitPlates.has(t.id)?'hit':''}" title="${t.yards} yards, ${Math.round(t.width/.0254)} inch ${t.shape}">${t.yards}<i>${hitPlates.has(t.id)?'✓':'·'}</i></button>`).join('');
-  $('elevation').innerHTML=`${signed(aim.elevation)} <small>MIL</small>`;{const t=turret(aim.elevation);$('turn').textContent=t.turn>0?`TURN ${t.turn+1} · ${t.reading.toFixed(1)}`:aim.elevation<=ZERO_STOP?'ZERO STOP':'TURN 1';}$('focus-label').textContent=focusText();
+  $('elevation').innerHTML=`${signed(aim.elevation)} <small>MIL</small>`;{const t=turret(aim.elevation);$('turn').textContent=t.turn>0?`TURN ${t.turn+1} · ${t.reading.toFixed(1)}`:aim.elevation<=ZERO_STOP?'ZERO STOP':'TURN 1';}$('focus-label').textContent=focusText();placeKnobs();
   $('windage').innerHTML=`${signed(aim.windage)} <small>MIL</small>`;
   $('zoom-label').textContent=$('touch-zoom-label').textContent=`${prefs.zoom}×`;$('zoom-fill').style.width=`${(prefs.zoom-5)/20*100}%`;
   $('shots').textContent=String(shots);$('hits').textContent=String(hits);$('misses').textContent=String(misses);
@@ -195,6 +196,26 @@ async function workOutOdds(version:number){
   $('guide-odds').textContent=prefs.windMode==='steady'?`HIT CHANCE ${percent} · STEADY`:touch.enabled?`${percent} HIT IF CALL RIGHT`:`HIT CHANCE ${percent} IF CALL IS RIGHT`;
 }
 const shotSpread=():Spread=>prefs.spread?prefs.spreadSize:{...prefs.spreadSize,velocitySdFps:0,groupMoa:0};
+/** The turrets a phone shows, seen from behind the rifle. Elevation stands on the scope picture, windage to its right. */
+function drawKnobs(){drawKnob($<HTMLCanvasElement>('knob-e'),aim.elevation,false);drawKnob($<HTMLCanvasElement>('knob-w'),aim.windage,true);}
+function placeKnobs(){
+  const w=innerWidth,h=innerHeight,r=eyepieceRadius(),top=h/2-r,e=$('knob-e'),side=$('knob-w'),tall=h>w;
+  let kw=tall?Math.min(128,w*.31):118,kh=tall?62:58,ex=w/2-kw/2,ey=top+12-kh,sx=ex+kw+8,sy=ey;
+  if(tall){
+    // Upright: both stand on the top of the picture, clear of the cards. They may reach 30 px into the picture's rim;
+    // on a short phone, where the card comes lower than that, they move to the right of it and get narrower.
+    const box=(q:string)=>{const b=document.querySelector<HTMLElement>(q)!.getBoundingClientRect();return b.width&&b.height?b:undefined;},card=box('.range-card'),focus=box('.scope-settings');
+    if(card&&card.bottom+4>ey&&card.right>ex)ey=card.bottom+4;
+    if(ey+kh>top+30&&card){ex=card.right+6;kw=Math.max(64,Math.min(kw,(w-ex-12)/2));ey=Math.max(top+12-kh,(focus?.bottom??0)+4);}
+    sx=ex+kw+8;sy=ey;
+    if(focus&&sx+kw>focus.left&&sy<focus.bottom+4)sy=ey=Math.max(ey,focus.bottom+4);
+  }else{sx=w/2+r+18;sy=h/2-kh/2;}
+  for(const [el,x,y] of [[e,ex,ey],[side,sx,sy]] as const){el.style.width=kw+'px';el.style.height=kh+'px';el.style.left=Math.round(clamp(x,2,w-kw-2))+'px';el.style.top=Math.round(Math.max(2,y))+'px';}
+  drawKnobs();
+}
+// The cards change size with what they show, and the turrets appear with the session: place them again each time.
+{const watch=new ResizeObserver(()=>placeKnobs());for(const q of ['.range-card','.scope-settings','#knob-e'])watch.observe(document.querySelector(q)!);}
+bindKnob($('knob-e'),d=>dial(d*.1,0));bindKnob($('knob-w'),d=>dial(0,d*.1));
 function dial(e:number,w:number){
   if(paused)return;
   const before=aim.elevation,side=aim.windage;
@@ -203,10 +224,11 @@ function dial(e:number,w:number){
   else if(aim.elevation!==before||aim.windage!==side)audio.click(Math.max(0,turret(before).turn)!==Math.max(0,turret(aim.elevation).turn));
   updateHUD();
 }
-const focusText=()=>prefs.focus>=FOCUS_LIMITS[1]?'∞':String(Math.round(prefs.focus/(prefs.focus<200?5:prefs.focus<1000?10:50))*(prefs.focus<200?5:prefs.focus<1000?10:50));
+const focusText=()=>prefs.focus>=FOCUS_LIMITS[1]?'∞':String(Math.round(prefs.focus/(prefs.focus<200?5:10))*(prefs.focus<200?5:10));
 /** The parallax knob. Its scale is crowded at long distance, as on a real scope. */
 function setFocus(yards:number){prefs.focus=clamp(yards,...FOCUS_LIMITS);$('focus-label').textContent=focusText();save();}
-const turnFocus=(steps:number)=>setFocus(prefs.focus*1.05**steps);
+/** One step of the knob is 100 yards, from 100 up to infinity. */
+const turnFocus=(steps:number)=>setFocus(clamp((steps>0?Math.floor(prefs.focus/100+1e-9):Math.ceil(prefs.focus/100-1e-9))*100+steps*100,100,FOCUS_LIMITS[1]));
 const steadying=()=>keys.has('ShiftLeft')||keys.has('ShiftRight');
 function currentHold(){
   if(!prefs.sway)return {yaw:0,pitch:0};
@@ -239,7 +261,7 @@ async function fire(){
 }
 function reload(){if(paused||replay||clock-reloadStart<2.2||clock-lastFire<cycleTime()||ammo===rifle().capacity)return;reloadStart=clock;audio.reload();toast(`Reloading · ${rifle().capacity} round magazine`);}
 function setPause(value:boolean){
-  endReplay();paused=value;keys.clear();dragging=false;touch.release();$('touch-controls').classList.toggle('hidden',value||!started);$('menu').classList.toggle('hidden',!value);$('play-hud').classList.toggle('hidden',!started);$('play-hud').inert=value;document.body.classList.toggle('paused',value);$('fire-button').classList.toggle('hidden',value||!started);
+  endReplay();paused=value;keys.clear();dragging=false;touch.release();$('touch-controls').classList.toggle('hidden',value||!started);$('menu').classList.toggle('hidden',!value);$('play-hud').classList.toggle('hidden',!started);$('play-hud').inert=value;document.body.classList.toggle('paused',value);$('fire-button').classList.toggle('hidden',value||!started);placeKnobs();
   if(value){document.exitPointerLock?.();void audio.pause(true);$('begin').innerHTML='RETURN TO RANGE <span>↗</span>';$('restart').classList.remove('hidden');$('training-title').innerHTML='Take a breath.<br>Make it count.';$('training-note').textContent='Your session is waiting';show('training');$('begin').focus({preventScroll:true});}
   else {void audio.start();$('world').focus();}
 }
@@ -357,8 +379,27 @@ function goBack(){
 function showTab(name:string){
   for(const t of TABS){const on=t===name;$('settings-'+t).classList.toggle('hidden',!on);$('tab-'+t).setAttribute('aria-selected',String(on));$('tab-'+t).tabIndex=on?0:-1;}
 }
-$('open-campaign').onclick=()=>open('campaign','#campaign-training');
-for(const id of ['open-training','campaign-training'])$(id).onclick=()=>open('training','#begin');
+$('open-campaign').onclick=()=>{campaignStatus();open('campaign','#campaign-start');};
+$('open-training').onclick=()=>open('training','#begin');
+/** A campaign mission has the screen; the range behind it stands still. */
+let inMission=false;
+const CAMPAIGN_KEY='long-range-steel-campaign';
+type Progress=Record<string,{won:boolean;firstShot:number}>;
+function progress():Progress{try{return JSON.parse(localStorage.getItem(CAMPAIGN_KEY)??'{}')??{};}catch{return {};}}
+function campaignStatus(){const done=progress().M01;$('campaign-status').textContent=done?.won?`Completed. Best: ${done.firstShot} of 7 patrolmen with the first shot.`:'Not completed yet.';}
+$('campaign-start').onclick=async()=>{
+  if(inMission||!adapter.ready)return;
+  inMission=true;$('menu').classList.add('hidden');document.body.classList.add('in-mission');
+  const {playMission}=await import('./mission/play');
+  await playMission($('mission'),`${import.meta.env.BASE_URL}campaign/dead-air/`,{
+    adapter,conditions:{...DEFAULT_CONDITIONS},reticle:loadout.reticle,audio,cycleTime:cycleTime(),wobbleMil:prefs.sway?prefs.spreadSize.wobbleMil:0,spread:prefs.spread?prefs.spreadSize:undefined,
+    pixelRatio:scene.pixelRatio,shadowSize:scene.shadowSize,touch:touch.enabled,
+    onResult(result){const all=progress(),old=all.M01;all.M01={won:result.won||!!old?.won,firstShot:Math.max(result.won?result.firstShot:0,old?.firstShot??0)};try{localStorage.setItem(CAMPAIGN_KEY,JSON.stringify(all));}catch{}},
+    onLeave(){
+      inMission=false;document.body.classList.remove('in-mission');$('menu').classList.remove('hidden');campaignStatus();open('campaign','#campaign-start');
+    }
+  });
+};
 for(const id of ['open-settings','training-settings'])$(id).onclick=()=>open('settings','[role=tab][aria-selected=true]');
 document.querySelectorAll<HTMLButtonElement>('button[data-back]').forEach(b=>b.onclick=goBack);
 document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b,i,all)=>{
@@ -389,6 +430,7 @@ $('review-prev').onclick=()=>void browse(-1);$('review-next').onclick=()=>void b
 $('guidance-toggle').onchange=()=>{prefs.guidance=$<HTMLInputElement>('guidance-toggle').checked;save();updateHUD();};$('mute').onchange=()=>{prefs.muted=$<HTMLInputElement>('mute').checked;audio.mute(prefs.muted);save();};
 for(const key of ['tracer','vapor','eyebox','showSpeed'] as const)$(key).onchange=()=>{prefs[key]=$<HTMLInputElement>(key).checked;save();};
 document.addEventListener('keydown',e=>{
+  if(inMission)return;
   if(document.querySelector('dialog[open]'))return;
   if(e.code==='Escape'){if(started&&!paused)setPause(true);else if(canGoBack())goBack();return;}
   if((e.target as HTMLElement).matches('input,select'))return;
@@ -410,8 +452,8 @@ document.addEventListener('keydown',e=>{
 });
 document.addEventListener('keyup',e=>keys.delete(e.code));
 let hadCapture=false;
-document.addEventListener('pointerlockchange',()=>{const captured=!!document.pointerLockElement;document.body.classList.toggle('captured',captured);if(hadCapture&&!captured&&started&&!paused)setPause(true);hadCapture=captured;});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&started&&!paused)setPause(true);});
+document.addEventListener('pointerlockchange',()=>{const captured=!!document.pointerLockElement;document.body.classList.toggle('captured',captured);if(hadCapture&&!captured&&started&&!paused&&!inMission)setPause(true);hadCapture=captured;});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&!inMission&&started&&!paused)setPause(true);});
 window.addEventListener('blur',()=>{if(started&&!paused)setPause(true);});
 let dragging=false,dragDistance=0;
 $('world').addEventListener('pointerdown',e=>{if(replay&&e.pointerType==='touch')endReplay();});
@@ -449,7 +491,7 @@ function drawOptic(){
   const w=innerWidth,h=innerHeight,ratio=Math.min(devicePixelRatio,3);
   const key=[scoped,w,h,ratio,prefs.zoom,loadout.reticle,touch.enabled].join();
   if(key===opticKey)return;
-  opticKey=key;
+  opticKey=key;placeKnobs();
   optic.width=Math.round(w*ratio);optic.height=Math.round(h*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);
   const cx=w/2,cy=h/2;
   const r=eyepieceRadius();
@@ -473,7 +515,7 @@ function landmarks(){
 const head=new Head();let testEye:EyePosition|undefined;let lastView={yaw:0,pitch:0},speedFrames=0,speedSince=0;
 let drawnAt=0;window.addEventListener('resize',()=>{drawnAt=0;});
 function frame(now:number){
-  requestAnimationFrame(frame);const rawDt=(now-lastFrame)/1000;lastFrame=now;const dt=paused?0:Math.max(0,rawDt);clock+=dt;
+  requestAnimationFrame(frame);if(inMission){lastFrame=now;return;}const rawDt=(now-lastFrame)/1000;lastFrame=now;const dt=paused?0:Math.max(0,rawDt);clock+=dt;
   if(!paused){
     wobbleScale+=((steadying()?STEADY:1)-wobbleScale)*(1-Math.exp(-dt/.25));
     const nudge=dt*(scoped?.0008:.06);aim.yaw+=((keys.has('KeyL')?1:0)-(keys.has('KeyJ')?1:0))*nudge;aim.pitch+=((keys.has('KeyI')?1:0)-(keys.has('KeyK')?1:0))*nudge;aim.yaw=clamp(aim.yaw,-.6,.6);aim.pitch=clamp(aim.pitch,-.15,.23);

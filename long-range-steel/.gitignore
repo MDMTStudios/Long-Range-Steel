@@ -2,3 +2,7 @@ node_modules/
 dist/
 screenshots/*failure.png
 *~/
+
+# The campaign's art and story: not public until Daniel says so.
+public/campaign/
+screenshots/campaign/

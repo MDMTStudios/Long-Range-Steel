@@ -99,18 +99,18 @@
     "width": 2520,
     "height": 1680,
     "quality": 1,
-    "buildMs": 1652.4000000003725
+    "buildMs": 1574.2999999988824
   },
   "scopeView": {
-    "fps": 116,
+    "fps": 137,
     "megabytes": 420.65416619999985,
     "triangles": 1174120,
     "calls": 203,
     "width": 2880,
     "height": 1920,
     "quality": 1,
-    "buildMs": 1652.4000000003725
+    "buildMs": 1574.2999999988824
   },
-  "scriptMegabytes": 186,
+  "scriptMegabytes": 187,
   "passed": true
 }

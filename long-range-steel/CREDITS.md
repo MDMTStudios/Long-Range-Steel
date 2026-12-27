@@ -33,3 +33,7 @@ Matching G7 coefficients: [Hornady expanded BC table, Mach 2.25 column](https://
 [Nightforce MIL-XT product description](https://www.nightforceoptics.com/reticles/mil-xt) and [MIL-XT subtension sheet, REV 0923](https://www.nightforceoptics.com/content/files/products/0923_NF_MILXT_Reticle-Sheet.pdf).
 
 The procedural MIL-XT-style renderer uses published numerical subtensions; outer layout and typography are approximations. Main line thickness uses the sheet's ATACR 5–25 value of .030 mil. Nightforce and MIL-XT are their owners' trademarks. The Nightforce reticle design remains its owner's property. No official artwork or logo is embedded, and no endorsement or affiliation is claimed. Classic Mil-Dot and Fine Mil Cross are generic procedural drawings.
+
+## Campaign: Ferry Nine
+
+Story, mission design, the harbor scene, the cabin, boat, service car, the two animated figures, their textures and the coast picture were generated with GPT for Daniel (2026-12-27) and copied from his `C:\DonkeyCAM\output\pdf\Ferry-Nine\HD`. They are not in this repository.

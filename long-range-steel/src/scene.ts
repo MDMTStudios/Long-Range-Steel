@@ -253,6 +253,7 @@ export class RangeScene {
     if(size&&shadow.mapSize.x!==size){shadow.mapSize.set(size,size);shadow.map?.dispose();shadow.map=null;}
     this.applyQuality();
   }
+  get pixelRatio(){return this.renderer.getPixelRatio();}
   /** Pixels along each side of the shadow picture; 0 without shadows. */
   get shadowSize(){return {off:0,low:1024,high:4096,auto:this.mobile?1024:2048}[this.shadows];}
   /** Through the scope only the eyepiece is drawn, which pays for a sharper picture. 0 = whole screen. */

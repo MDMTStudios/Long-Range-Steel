@@ -57,3 +57,15 @@ Changing the range reloads the page today (`#map-select`). A match over several 
 6. **DLC page** with real files, once there is a second campaign: tested with a damaged file, no internet, a full device, delete and download again.
 
 Steps 3 to 6 follow Daniel's answers above. Each step can be released to the phone by itself.
+
+## 2026-12-27: the campaign is Ferry Nine
+
+Daniel pointed to the campaign GPT had started (`C:\DonkeyCAM\output\pdf\Ferry-Nine`, left untouched) and decided: only mission 1 for now, and the targets are people, as GPT wrote it. That replaces the range-match design above for the campaign; the three open choices there no longer apply.
+
+Built: mission 1, *Dead Air*, playable from the Campaign screen (`src/mission/`, files in `long-range-steel/public/campaign/`, copied from GPT's `HD` folder plus a `story.json` taken from its mission PDF). GPT's missing `reactions.json` was not needed: the fall is chosen from the direction the bullet came from.
+
+Open, Daniel's to decide:
+- Whether the campaign's files may be published. The repository and its releases are public, and GPT's own note says to keep the material local. Until then they are ignored by git and left out of the app, so the phone app has the Campaign screen but not the mission.
+- Whether the public README's "steel plates and paper" line changes when it is published.
+
+Not done: the cue sheet's sounds, any sound of a hit, DLC download and delete, missions 2 to 10, a real-phone speed check.

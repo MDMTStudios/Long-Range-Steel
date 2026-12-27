@@ -59,8 +59,9 @@ Touch controls appear at the first touch; landscape gives the best view.
 - Drag anywhere on the range to aim. Through the scope the picture moves half as far as the finger. Touching the range never fires.
 - Hold **STEADY** with one thumb and tap **FIRE** with the other. **SCOPE**, **RELOAD** and **REVIEW** have their own buttons; **‹ ›** choose the plate shown on the card.
 - **− / +** on the card change your wind call; tap **METER** to use its reading.
-- **FOCUS − / +** is the parallax knob; hold it to turn faster.
-- Pinch, or **+ / −**, changes magnification. Tap a turret arrow for 0.1 mil; hold it to spin.
+- **FOCUS − / +** is the parallax knob. It moves in steps of 100 yards, from 100 to infinity; hold it to turn faster.
+- Pinch, or **+ / −**, changes magnification.
+- The **turrets** are drawn as you see them from behind the rifle: elevation stands on top of the scope picture, windage to its right. Drag one to the right to dial up (or right), to the left to dial down (or left); 13 pixels of finger travel is one 0.1 mil click. The number at the white index line is the setting; a short line under it marks each full turn.
 - Equipment is on the pause menu. The game goes full screen where the browser allows it (not on iPhones).
 
 The resolution drops in steps when the game stays under 30 frames a second. That is the *Automatic* picture quality; *Low*, *Medium* and *High* in Settings, Graphics keep a fixed resolution, and shadows have their own setting. **Show speed** there displays frames per second.
@@ -81,6 +82,15 @@ node tests/apk-update.mjs                 # a real self-update on a running emul
 ```
 
 `MainActivity.java` shows the web build in Android's WebView; `Updater.java` is the updater. Updates install over the old version only if signed with the same key. That key is not in the repository; `android/build.mjs` makes a new one if it finds none.
+
+## Campaign
+
+**Ferry Nine**, mission 1, *Dead Air*: a three-minute gondola ride above a harbor. Seven patrolmen show themselves for two to four seconds each (optional; only the first shot at each counts) and Captain Sorn appears at the upper station (miss him, or let him pass, and the mission fails). Story, scene, figures, timing and rules were made with GPT; the play, the bullet and the tests are in `src/mission/`.
+
+- The targets are people. That is Daniel's decision of 2026-12-27 for the campaign; Training stays steel.
+- The bullet is flown by the same adapter as on the range, from a cabin moving at 3 m/s: it keeps the cabin's speed, so a shot needs lead for the cabin and for the man's walk. Distances are 14 to 89 m.
+- The campaign's files (about 14 MB) live in `public/campaign/`, which git ignores, and `android/build.mjs` leaves them out of the app unless `LRS_CAMPAIGN=1` is set. Without them the mission says so and returns to the menu. Missions 2 to 10 have a story only.
+- Desktop: mouse to aim, left button to fire, right button or Q for the scope, wheel for its power, Esc to pause. Phone: drag to aim, SCOPE, − / +, FIRE.
 
 ## Equipment
 

@@ -21,6 +21,9 @@ rmSync(out, { recursive: true, force: true });
 for (const d of ['assets/www', 'classes', 'gen', 'res/drawable-nodpi', 'res/values']) mkdirSync(join(out, d), { recursive: true });
 run(process.execPath, [join(game, 'node_modules/typescript/bin/tsc'), '--noEmit'], { cwd: game });
 run(process.execPath, [join(game, 'node_modules/vite/bin/vite.js'), 'build', '--outDir', join(out, 'assets/www'), '--emptyOutDir', '--logLevel', 'error'], { cwd: game });
+// The campaign's art and story stay out of the app, and so out of a public release, until Daniel says otherwise:
+// LRS_CAMPAIGN=1 packs them in.
+if (process.env.LRS_CAMPAIGN !== '1') rmSync(join(out, 'assets/www/campaign'), { recursive: true, force: true });
 cpSync(join(game, 'THIRD_PARTY_LICENSES.md'), join(out, 'assets/www/licenses.txt'));
 
 // Resources, code and packaging. The version number is the build time, so each build installs over the last:
