@@ -60,7 +60,7 @@ async function play(name, width, height, files, full) {
     if (files) await p.shot(files[0]);
     if (name === 'portrait') {
       // An own rifle with its own drag curve fits the narrow workbench.
-      await p.tap('#equipment-button'); await page.locator('#rifle-select').selectOption('own'); await page.locator('#rifle-name').fill('Phone rifle');
+      await p.tap('#training-settings'); await p.tap('#tab-rifles'); await p.tap('#settings-equipment'); await page.locator('#rifle-select').selectOption('own'); await page.locator('#rifle-name').fill('Phone rifle');
       await page.locator('#profile-dragModel').selectOption('custom'); await page.locator('#profile-drag').fill('Mach Cd\n0 0.230\n0.8 0.230\n0.95 0.310\n1.05 0.400\n1.5 0.350\n2 0.300\n3 0.240');
       assert.match(await page.locator('#drag-summary').innerText(), /^7 points/); assert.equal(await page.locator('#equipment-dialog').evaluate(e => e.scrollWidth <= e.clientWidth), true, 'no sideways scrolling');
       for (const q of ['#profile-drag', '#drag-file-button', '#profile-twistInches', '#profile-lengthInches']) { await page.locator(q).scrollIntoViewIfNeeded(); const b = await page.locator(q).boundingBox(); assert.ok(b.x >= 0 && b.x + b.width <= width && b.height >= 30, q); }

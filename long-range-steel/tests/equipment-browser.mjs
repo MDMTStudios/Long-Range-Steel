@@ -1,5 +1,5 @@
 import {chromium} from '@playwright/test';
-import { off, training } from './menu.mjs';
+import { equip, off, training, wind } from './menu.mjs';
 import assert from 'node:assert/strict';
 import {writeFile,mkdir} from 'node:fs/promises';
 
@@ -11,11 +11,11 @@ await page.addInitScript(()=>{HTMLElement.prototype.requestPointerLock=()=>Promi
 const state=()=>page.evaluate(()=>window.__steel.state());
 const ready=()=>page.waitForFunction(()=>window.__steel?.state().ready&&window.__steel.state().solution,{}, {timeout:60000});
 const finish=()=>page.waitForFunction(()=>window.__steel.state().flightCount===0&&document.getElementById('shot-status').textContent==='READY',{}, {timeout:30000});
-const open=async()=>{await page.keyboard.press('Escape');await page.locator('#equipment-button').click();};
+const open=async()=>{await page.keyboard.press('Escape');await equip(page);};
 await mkdir('screenshots',{recursive:true});
 try {
   await page.goto((process.env.TEST_URL||'http://127.0.0.1:5173')+'/?test=1&map=desert');await ready();
-  await training(page);await off(page,'sway','spread');await page.locator('#wind-mode').selectOption('steady');await page.locator('#equipment-button').click();
+  await training(page);await off(page,'sway','spread');await wind(page,'steady');await equip(page);
   await page.locator('#rifle-select').selectOption('precision-chassis');await page.locator('#cartridge-select').selectOption('65-140');
   await page.locator('#profile-bc').fill('0');await page.locator('#apply-loadout').click();
   assert.match(await page.locator('#equipment-message').innerText(),/coefficient must/);assert.equal((await state()).loadout.profile.bc,.263);
@@ -53,7 +53,7 @@ try {
   await page.reload();await ready();await training(page);s=await state();assert.equal(s.loadout.profile.name,'My custom .308');assert.equal(s.loadout.rifleId,'precision-chassis');
   await off(page,'tracer','vapor');await page.locator('#begin').click();await page.keyboard.press('KeyF');await page.waitForFunction(()=>window.__steel.state().shots===1);assert.equal((await state()).effectCount,0);await finish();
   // An own rifle: name, the bullet's numbers and its own drag curve from a file; a curve that is too short is refused.
-  await page.keyboard.press('Escape');await page.locator('#equipment-button').click();await page.locator('#rifle-select').selectOption('own');assert.equal(await page.locator('#cartridge-select').inputValue(),'custom');
+  await page.keyboard.press('Escape');await equip(page);await page.locator('#rifle-select').selectOption('own');assert.equal(await page.locator('#cartridge-select').inputValue(),'custom');
   await page.locator('#rifle-name').fill('Old <b>Faithful');await page.locator('#profile-name').fill('My 175 load');
   await page.locator('#velocity-unit').selectOption('1');await page.locator('#profile-fps').fill('2650');await page.locator('#diameter-unit').selectOption('1');await page.locator('#profile-diameterInches').fill('.308');await page.locator('#weight-unit').selectOption('1');await page.locator('#profile-weightGrains').fill('175');
   await page.locator('#profile-dragModel').selectOption('custom');assert.equal(await page.locator('#profile-bc').isVisible(),false);assert.equal(await page.locator('#profile-drag').isVisible(),true);
@@ -68,7 +68,7 @@ try {
   await page.evaluate(()=>{const s=window.__steel.state();window.__steel.setAim({...window.__steel.sightAt(2),elevation:Math.round(s.solution.elevation*10)/10,windage:Math.round(s.solution.windage*10)/10});});
   const before=(await state()).hits;await page.waitForTimeout(1500);await page.keyboard.press('KeyF');await page.waitForFunction(n=>window.__steel.state().hits===n+1,before,{timeout:20000});await finish();
   await page.reload();await ready();s=await state();assert.equal(s.loadout.rifleId,'own');assert.equal(s.loadout.profile.drag[3].cd,.4);await training(page);await page.locator('#begin').click();
-  await page.setViewportSize({width:860,height:900});await page.keyboard.press('Escape');await page.locator('#equipment-button').click();await page.screenshot({path:'screenshots/09-compact-workbench.png'});
+  await page.setViewportSize({width:860,height:900});await page.keyboard.press('Escape');await equip(page);await page.screenshot({path:'screenshots/09-compact-workbench.png'});
   assert.equal(await page.locator('#equipment-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
   assert.deepEqual(errors,[]);
   const report={passed:true,errors,checks:['blocked mouse capture: click, drag, F, reload','top-right turret buttons and readouts','three rifle configurations','preset and custom cartridge application','metric input conversion','G1 and G7 selection','invalid data rejected without losing active setup','three reticles','save and reload named setup','immutable shot profile','tracer and vapor lifetime','in-flight profile changes blocked','effect toggles','compact layout','own rifle with a drag curve from a file']};await writeFile('screenshots/equipment-browser-report.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));

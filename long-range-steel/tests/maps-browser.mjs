@@ -1,5 +1,5 @@
 import {chromium} from '@playwright/test';
-import { off, training } from './menu.mjs';
+import { off, training, wind } from './menu.mjs';
 import assert from 'node:assert/strict';
 import {writeFile} from 'node:fs/promises';
 const browser=await chromium.launch({headless:true,channel:process.env.BROWSER_CHANNEL||'msedge',args:['--enable-webgl','--enable-unsafe-swiftshader']});
@@ -17,7 +17,7 @@ try{
     const s=await state();assert.equal(s.targetCount,count);assert.equal(s.maxYards,max);
     assert.equal(await page.locator('#target-buttons button').count(),count);
     await page.screenshot({path:`screenshots/map-${id}-menu.png`});
-    await off(page,'sway','spread');await page.locator('#wind-mode').selectOption('steady');await page.locator('#challenge').click();await page.locator('#begin').click();
+    await off(page,'sway','spread');await wind(page,'steady');await page.locator('#challenge').click();await page.locator('#begin').click();
     await page.waitForFunction(()=>!window.__steel.state().paused);
     await page.screenshot({path:`screenshots/map-${id}-overview.png`});
     await page.locator(`[data-target="${count-1}"]`).click();

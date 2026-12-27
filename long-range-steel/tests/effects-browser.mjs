@@ -1,5 +1,5 @@
 import { chromium } from '@playwright/test';
-import { off, settings, training } from './menu.mjs';
+import { off, settings, training, wind } from './menu.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 
@@ -14,7 +14,7 @@ const changed = previous => page.waitForFunction(old => { const s = window.__ste
 await mkdir('screenshots', { recursive: true });
 try {
   await page.goto((process.env.TEST_URL || 'http://127.0.0.1:5173') + '/?test=1&map=desert'); await ready();
-  await training(page);await off(page,'sway','spread');await page.locator('#wind-mode').selectOption('steady');
+  await training(page);await off(page,'sway','spread');await wind(page,'steady');
   await page.locator('#begin').click(); await page.keyboard.press('Digit5'); await ready();
   await page.keyboard.press('Escape'); await settings(page, 'realism', async () => {
   await page.screenshot({ path: 'screenshots/10-ballistic-effects.png' });

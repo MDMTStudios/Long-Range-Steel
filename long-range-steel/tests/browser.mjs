@@ -1,5 +1,5 @@
 import { chromium } from '@playwright/test';
-import { off, training } from './menu.mjs';
+import { off, settings, training, wind } from './menu.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 
@@ -16,7 +16,7 @@ try {
   await page.goto((process.env.TEST_URL||'http://127.0.0.1:5173')+'/?test=1&map=desert');
   await page.waitForFunction(()=>window.__steel?.state().ready&&window.__steel?.state().solution,{}, {timeout:60000});
   await training(page);await page.screenshot({path:'screenshots/01-range-menu.png'});
-  await off(page,'sway','spread');await page.locator('#wind-mode').selectOption('steady');await page.locator('#challenge').click();
+  await off(page,'sway','spread');await wind(page,'steady');await page.locator('#challenge').click();
   await page.locator('#begin').click();await wait(()=>!window.__steel.state().paused);
   assert.equal(await page.evaluate(()=>!!document.pointerLockElement),true,'pointer lock acquired');
   await page.keyboard.press('Space');await page.mouse.wheel(0,-300);await page.keyboard.press('ArrowLeft');
@@ -34,10 +34,12 @@ try {
   await page.keyboard.press('Escape');await wait(()=>window.__steel.state().paused);
   assert.equal(await page.evaluate(()=>!!document.pointerLockElement),false,'pointer released');
   const t=(await state()).clock;await page.waitForTimeout(250);assert.equal((await state()).clock,t,'pause freezes simulation');
+  await settings(page,'conditions',async()=>{
   await page.locator('#wind-speed').fill('10');await page.locator('#wind-speed').dispatchEvent('change');
   await page.locator('#wind-direction').selectOption('270');await page.locator('#temperature').fill('25');await page.locator('#temperature').dispatchEvent('change');
   await page.locator('#pressure').fill('950');await page.locator('#pressure').dispatchEvent('change');
   await page.locator('#humidity').fill('55');await page.locator('#humidity').dispatchEvent('change');
+  });
   assert.equal((await state()).conditions.windDeg,270);
   await page.locator('#begin').click();await wait(()=>!window.__steel.state().paused);
   // The opt-in test bridge sets exact sight direction only. All turret operations use real key events.

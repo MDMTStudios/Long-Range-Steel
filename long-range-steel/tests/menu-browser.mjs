@@ -22,7 +22,7 @@ try {
   await key('Escape'); await at('home');
   await page.locator('#open-campaign').click(); await at('campaign'); assert.equal(await focus(), 'campaign-start'); await key('Escape'); await at('home');
   await page.locator('#open-settings').click(); assert.equal(await focus(), 'tab-rifles');
-  for (const tab of ['graphics', 'sound', 'realism', 'controls', 'dlc', 'rifles']) { await key('ArrowRight'); assert.equal(await focus(), 'tab-' + tab); assert.deepEqual(await page.locator('[role=tabpanel]:visible').evaluateAll(l => l.map(e => e.id)), ['settings-' + tab]); if (tab !== 'rifles') await page.screenshot({ path: `screenshots/34-settings-${tab}.png` }); }
+  for (const tab of ['conditions', 'graphics', 'sound', 'realism', 'controls', 'dlc', 'rifles']) { await key('ArrowRight'); assert.equal(await focus(), 'tab-' + tab); assert.deepEqual(await page.locator('[role=tabpanel]:visible').evaluateAll(l => l.map(e => e.id)), ['settings-' + tab]); if (tab !== 'rifles') await page.screenshot({ path: `screenshots/34-settings-${tab}.png` }); }
   assert.match(await page.locator('#settings-rifle').innerText(), /LR-01/);
   await page.locator('#settings-equipment').click(); await page.locator('#equipment-dialog').waitFor(); await key('Escape'); await page.locator('#equipment-dialog').waitFor({ state: 'hidden' }); await at('settings');
 

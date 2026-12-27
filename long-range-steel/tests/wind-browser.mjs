@@ -1,6 +1,6 @@
 // Reading the wind: flags, meter, wind call, gusts, and what a wrong call does.
 import { chromium } from '@playwright/test';
-import { off, training } from './menu.mjs';
+import { off, settings, training, wind } from './menu.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 
@@ -45,8 +45,8 @@ try {
   const gusts = []; for (let i = 0; i < 3; i++) gusts.push((await fire()).impact.point.x); assert.ok(Math.max(...gusts) - Math.min(...gusts) > .05, 'gusts move the impact: ' + gusts);
 
   // Known 10 mph with no changes: a call of zero misses downwind, and the review blames the wind.
-  await page.keyboard.press('Escape'); await page.locator('#wind-mode').selectOption('set'); assert.equal(await page.locator('#wind-speed').isVisible(), true);
-  await set('wind-speed', 10); await set('wind-variation', 0); await page.locator('#begin').click(); await card();
+  await page.keyboard.press('Escape'); await settings(page, 'conditions', async () => { await page.locator('#wind-mode').selectOption('set'); assert.equal(await page.locator('#wind-speed').isVisible(), true);
+    await set('wind-speed', 10); await set('wind-variation', 0); }); await page.locator('#begin').click(); await card();
   let s = await state(); assert.equal(s.call, 10); for (const f of s.flags) { assert.ok(Math.abs(f.degrees - 40) < .01, 'four degrees per mph'); assert.ok(Math.abs(f.turn) < .01, 'pointing right'); }
   for (let i = 0; i < 20; i++) await page.keyboard.press('KeyN'); await until(() => window.__steel.state().call === 0 && window.__steel.state().odds !== undefined); await dial();
   const wrong = await fire(); assert.notEqual(wrong.impact.kind, 'steel');
@@ -54,7 +54,7 @@ try {
   assert.ok(s.reviewed.parts.wind.x > 2 && Math.abs(s.reviewed.parts.aim.x) < .1, JSON.stringify(s.reviewed.parts)); assert.match(await text('review-data'), /Wind misjudged/);
   await page.screenshot({ path: 'screenshots/25-wind-review.png' }); await page.keyboard.press('KeyV');
   // Weather that is not wind leaves the call alone, and the review keeps quiet until the bullet lands.
-  await page.keyboard.press('Escape'); await set('temperature', 16); await page.locator('#begin').click(); await card(); assert.equal((await state()).call, 0, 'temperature keeps the wind call');
+  await page.keyboard.press('Escape'); await settings(page, 'conditions', () => set('temperature', 16)); await page.locator('#begin').click(); await card(); assert.equal((await state()).call, 0, 'temperature keeps the wind call');
   await page.waitForTimeout(1400); await page.keyboard.press('KeyF'); await until(() => window.__steel.state().flightCount === 1); await page.keyboard.press('KeyV');
   assert.equal(await text('review-result'), 'IN FLIGHT'); await until(() => window.__steel.state().flightCount === 0); assert.match(await text('review-result'), /MISS/); await page.keyboard.press('KeyV');
   await page.keyboard.press('KeyR'); await until(() => window.__steel.state().ammo === 5); // The magazine was empty.
@@ -65,7 +65,7 @@ try {
   await page.screenshot({ path: 'screenshots/26-wind-flag.png' }); await page.keyboard.press('Space');
 
   // Steady wind keeps the exact card of before; settings survive a reload.
-  await page.keyboard.press('Escape'); await page.locator('#wind-mode').selectOption('steady'); await card();
+  await page.keyboard.press('Escape'); await wind(page,'steady'); await card();
   assert.equal(await page.locator('#wind-call').isVisible(), false); assert.match(await text('wind-text'), /^10\.0 mph →$/);
   await page.reload(); await card(); assert.equal((await state()).windMode, 'steady'); assert.equal((await state()).windVariation, 0);
   assert.deepEqual(errors, []);

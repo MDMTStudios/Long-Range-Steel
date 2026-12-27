@@ -1,6 +1,6 @@
 // Shot spread, hit chance, shot review and replay, with a fixed seed.
 import { chromium } from '@playwright/test';
-import { settings, training } from './menu.mjs';
+import { settings, training, wind } from './menu.mjs';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 
@@ -20,7 +20,7 @@ async function shoot() {
   return state();
 }
 async function start(query) {
-  await page.goto((process.env.TEST_URL || 'http://127.0.0.1:5173') + '/?test=1&map=desert' + query); await ready(); await training(page); await page.locator('#wind-mode').selectOption('steady'); await ready();
+  await page.goto((process.env.TEST_URL || 'http://127.0.0.1:5173') + '/?test=1&map=desert' + query); await ready(); await training(page); await wind(page,'steady'); await ready();
   await page.locator('#begin').click(); await page.keyboard.press('Digit5'); await until(() => window.__steel.state().selected === 4 && window.__steel.state().odds !== undefined);
 }
 await mkdir('screenshots', { recursive: true });

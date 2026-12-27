@@ -23,7 +23,7 @@ For the production preview, stop the development server first or use another por
 
 ## Ranges
 
-The main menu offers **Campaign** (in preparation), **Training** and **Settings**. Settings has pages for rifles, graphics, sound, realism, controls and DLC; DLC will list campaigns to download and delete, and is empty for now. Settings open from a paused session too, and going to the main menu keeps the session.
+The main menu offers **Campaign** (in preparation), **Training** and **Settings**. The Training screen asks only for the range and the mode (free practice or plate challenge) and has one button to enter; everything else is in Settings (Daniel, 2026-12-27). Settings has pages for rifles, conditions (wind and weather of the training range), graphics, sound, realism, controls and DLC; DLC will list campaigns to download and delete, and is empty for now. Settings open from a paused session too, and going to the main menu keeps the session.
 
 Choose a range under Training or on the pause menu. Changing ranges starts a fresh session and keeps your equipment and preferences. The chosen range persists locally.
 
