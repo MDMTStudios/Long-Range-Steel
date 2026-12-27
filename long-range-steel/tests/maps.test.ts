@@ -41,7 +41,7 @@ test('2500-yard flight and return sound remain separate and fire once at low fra
   }
 });
 
-test('Granite Pass: the bench sees every whole plate, plates stand on the ground, and the slope between grid points is walkable on the floor',()=>{
+test('Granite Pass: the bench sees every whole plate, and plates stand on the ground with a bank behind them',()=>{
   const map=MAPS[0],ground=groundFor(map);
   for(const p of map.plates){
     const base=ground(p.x,p.z);assert.ok(p.y-base>1.4&&p.y-base<2,`${p.yards} stands ${p.y-base} m up`);

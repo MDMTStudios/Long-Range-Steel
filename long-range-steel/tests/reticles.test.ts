@@ -19,11 +19,18 @@ test('PR2 quarter-mil pattern, broken lines, dot sizes and tenth-mil ruler (Mark
 test('APRS6 table dimensions drive line, hashes and dots (Cronus manual p5)',()=>{
   assert.ok(dot('athlon-aprs6',0,0,.04));assert.ok(dot('athlon-aprs6',.2,2,.05));assert.ok(dot('athlon-aprs6',1,2,.1));
   assert.ok(line('athlon-aprs6',.2,-.09,.2,.09,.025));assert.ok(line('athlon-aprs6',1,-.175,1,.175,.025));
-  assert.ok(line('athlon-aprs6',2,-.275,2,.275,.025));assert.ok(line('athlon-aprs6',8.5,0,9.4,0,.3));
+  assert.ok(line('athlon-aprs6',2,-.275,2,.275,.025));assert.ok(line('athlon-aprs6',-.275,2,.275,2,.025));assert.ok(line('athlon-aprs6',-.175,3,.175,3,.025));assert.ok(line('athlon-aprs6',8.5,0,9.4,0,.3));
 });
 test('MIL-R uses ATACR 25x F1 dimensions, floating cross and 15 mil version',()=>{
   assert.ok(line('nightforce-mil-r',-.5,0,.5,0,.036));assert.ok(line('nightforce-mil-r',0,-.5,0,.5,.036));
   assert.ok(line('nightforce-mil-r',-.4,2,.4,2,.036));assert.ok(line('nightforce-mil-r',-.2,2.5,.2,2.5,.036));
+  // The windage line, read from the F1 drawing: whole marks cross at 1 and 5 mil and hang below at 2, 3 and 4.
+  for(const side of [-1,1]){
+    for(const x of [1,5])assert.ok(line('nightforce-mil-r',side*x,-.5,side*x,.5,.036));
+    for(const x of [2,3,4])assert.ok(line('nightforce-mil-r',side*x,0,side*x,.4,.036));
+    for(const x of [1.5,2.5,3.5,4.2,4.4,4.6,4.8])assert.ok(line('nightforce-mil-r',side*x,0,side*x,.2,.036));
+  }
+  assert.ok(line('nightforce-mil-r',0,14.1,.2,14.1,.036));assert.ok(line('nightforce-mil-r',0,14.2,-.2,14.2,.036));
   assert.ok(line('nightforce-mil-r',-1,15,1,15,.036));assert.ok(line('nightforce-mil-r',2.5,3,4.5,3,.029));
   assert.ok(!reticleMarks('nightforce-mil-r').some(m=>m.kind==='dot'));
 });

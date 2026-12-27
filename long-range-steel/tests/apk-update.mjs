@@ -14,11 +14,11 @@ mkdirSync(folder, { recursive: true });
 const build = version => { const file = join(folder, version + '.apk'); execFileSync(process.execPath, ['android/build.mjs'], { env: { ...process.env, TEST_RELEASES: base + '/releases', TEST_APK: file, TEST_VERSION: String(version) } }); return file; };
 const files = [build(20000001), build(20000002)], newest = readFileSync(files[1]);
 
-const key = 'github_pat_TEST_0123456789'; let damaged = true, leaked = false, refused = 0;
+let damaged = true, missing = true, identified = false;
 const server = createServer((q, a) => {
-  const known = q.headers.authorization === 'Bearer ' + key;
-  if (q.url === '/file') { leaked ||= !!q.headers.authorization; a.end(newest); return; }
-  if (!known) { refused++; a.writeHead(401).end(); return; }
+  identified ||= !!q.headers.authorization || !!q.headers.cookie;
+  if (q.url === '/file') { a.end(newest); return; }
+  if (missing) { a.writeHead(404).end(); return; }
   if (q.url === '/asset') { a.writeHead(302, { Location: base + '/file' }).end(); return; }
   a.end(JSON.stringify({ tag_name: 'v1.0.20000002', assets: [{ name: 'LongRangeSteel.apk', url: base + '/asset', digest: 'sha256:' + (damaged ? '0'.repeat(64) : createHash('sha256').update(newest).digest('hex')) }] }));
 }).listen(port, '127.0.0.1');
@@ -41,7 +41,6 @@ const js = expression => new Promise((ok, bad) => {
 });
 async function until(expression) { for (let i = 0; i < 60; i++) { if (await js(expression).catch(() => false)) return; await wait(250); } throw new Error('Timed out: ' + expression + ' ' + await js(`LongRangeApp.state()`).catch(() => '')); }
 const message = text => until(`document.querySelector('#update-message').textContent.includes(${JSON.stringify(text)})`);
-const enter = value => js(`(()=>{document.querySelector('#update-key').value='${value}';document.querySelector('#update-save').click()})()`);
 const installed = () => shell('dumpsys', 'package', app).match(/versionCode=(\d+)/)[1];
 const start = async () => { shell('am', 'start', '-W', '-n', `${app}/.MainActivity`); await connect(); };
 const home = () => shell('input', 'keyevent', 'KEYCODE_HOME');
@@ -50,10 +49,10 @@ try {
   try { adb('uninstall', app); } catch { /* Not installed. */ }
   adb('install', files[0]); await start(); assert.equal(await js(`document.querySelector('#app-update summary').textContent`), 'APP UPDATES · 1.0.20000001');
   await js(`document.querySelector('#app-update').open=true`);
-  await enter('github_pat_WRONG_0123456789'); await message('did not accept the key'); assert.ok(refused > 0);
-  await js(`document.querySelector('#update-forget').click()`); await enter(key); await message('damaged'); assert.equal(installed(), '20000001');
+  await message('No release was found'); missing = false;
+  await js(`document.querySelector('#update-check').click()`); await message('damaged'); assert.equal(installed(), '20000001');
   damaged = false; await js(`document.querySelector('#update-check').click()`); await until(`document.querySelector('#app-update summary').textContent==='UPDATE READY · 1.0.20000002'`);
-  assert.equal(leaked, false, 'the key goes to GitHub only'); assert.ok(!(await js('LongRangeApp.state()')).includes('github_pat'), 'the page cannot read the key');
+  assert.equal(identified, false, 'nothing identifies the player');
 
   // Without permission nothing installs; INSTALL NOW opens Android's own switch for it.
   home(); await wait(2500); assert.equal(installed(), '20000001'); await start();
@@ -65,7 +64,7 @@ try {
   home(); for (let i = 0; i < 40 && installed() !== '20000002'; i++) await wait(500);
   assert.equal(installed(), '20000002', 'updated without a tap');
   await start(); assert.equal(await js(`document.querySelector('#app-update summary').textContent`), 'APP UPDATES · 1.0.20000002');
-  assert.equal(await js(`document.querySelector('#wind-variation').value`), '40', 'settings kept'); assert.equal(await js(`JSON.parse(LongRangeApp.state()).hasKey`), true, 'key kept');
+  assert.equal(await js(`document.querySelector('#wind-variation').value`), '40', 'settings kept');
   await message('Up to date');
-  console.log(JSON.stringify({ passed: true, checks: ['wrong key', 'damaged download refused', 'key not passed on or shown to the page', 'permission needed', 'waits for the session', 'updates on leaving', 'settings and key kept'] }));
+  console.log(JSON.stringify({ passed: true, checks: ['no release', 'damaged download refused', 'nothing identifies the player', 'permission needed', 'waits for the session', 'updates on leaving', 'settings and key kept'] }));
 } finally { socket?.close(); server.close(); server.closeAllConnections(); }

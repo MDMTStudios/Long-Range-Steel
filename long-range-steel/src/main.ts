@@ -33,14 +33,14 @@ const FOCUS_LIMITS=[45,3000] as const;
 let prefs:Prefs={sway:true,guidance:true,muted:false,zoom:12,conditions:{...DEFAULT_CONDITIONS},tracer:true,vapor:true,physics:{spinDrift:true,aerodynamicJump:true,coriolis:true,steppedBc:true,...DEFAULT_SITE,powderFpsPerC:0},spread:true,spreadSize:{...DEFAULT_SPREAD},windMode:'unknown',windVariation:25,eyebox:true,focus:PLATES[0].yards,showSpeed:false};
 try {
   const p=JSON.parse(localStorage.getItem('long-range-steel-v1')||'null');
-  if(p){for(const k of ['sway','guidance','muted','tracer','vapor','spread','eyebox','showSpeed'] as const)if(typeof p[k]==='boolean')prefs[k]=p[k];if(Number.isFinite(p.zoom))prefs.zoom=clamp(p.zoom,4,25);if(Number.isFinite(p.focus))prefs.focus=clamp(p.focus,...FOCUS_LIMITS);
+  if(p){for(const k of ['sway','guidance','muted','tracer','vapor','spread','eyebox','showSpeed'] as const)if(typeof p[k]==='boolean')prefs[k]=p[k];if(Number.isFinite(p.zoom))prefs.zoom=Math.round(clamp(p.zoom,5,25));if(Number.isFinite(p.focus))prefs.focus=clamp(p.focus,...FOCUS_LIMITS);
     if(WIND_MODES.includes(p.windMode))prefs.windMode=p.windMode;if(Number.isFinite(p.windVariation))prefs.windVariation=clamp(p.windVariation,0,50);
     if(p.spreadSize&&typeof p.spreadSize==='object')for(const [k,min,max] of SPREAD_NUMBERS)if(Number.isFinite(p.spreadSize[k]))prefs.spreadSize[k]=clamp(p.spreadSize[k],min,max);
     if(p.physics&&typeof p.physics==='object'){
       for(const k of PHYSICS_SWITCHES)if(typeof p.physics[k]==='boolean')prefs.physics[k]=p.physics[k];
       for(const [k,min,max] of PHYSICS_NUMBERS)if(Number.isFinite(p.physics[k]))prefs.physics[k]=clamp(p.physics[k],min,max);
     }
-    if(p.conditions&&Object.values(p.conditions).every(Number.isFinite))prefs.conditions={windMph:clamp(p.conditions.windMph??5,0,20),windDeg:clamp(p.conditions.windDeg??90,0,360),tempC:clamp(p.conditions.tempC??15,-10,40),pressureHpa:clamp(p.conditions.pressureHpa??1013.25,800,1050),humidity:clamp(p.conditions.humidity??.3,0,1)};
+    if(p.conditions&&Object.values(p.conditions).every(Number.isFinite))prefs.conditions={windMph:clamp(p.conditions.windMph??5,0,20),windDeg:[0,45,90,180,225,270].includes(p.conditions.windDeg)?p.conditions.windDeg:90,tempC:clamp(p.conditions.tempC??15,-10,40),pressureHpa:clamp(p.conditions.pressureHpa??1013.25,800,1050),humidity:clamp(p.conditions.humidity??.3,0,1)};
   }
 }catch{/* Private browsing or damaged storage: use defaults. */}
 const save=()=>{try{localStorage.setItem('long-range-steel-v1',JSON.stringify(prefs));}catch{/* Saving is optional. */}};
@@ -66,7 +66,7 @@ $('app').innerHTML=`
   <button id="fire-button" class="fire-action hidden">FIRE <small>CLICK / F</small></button><div id="toast" role="status"></div><div id="speed" class="hidden"></div>
   <div id="menu" class="menu">
     <section class="intro"><div class="eyebrow"><span class="live-dot"></span> THE LONG GAME</div><h1>Read the wind. <br>Find your mark.</h1><p class="intro-text">${ACTIVE_MAP.description}</p><div class="rule"></div><div class="range-facts"><div><strong>${mapRange(ACTIVE_MAP)}</strong><span>YARDS OF OPEN COUNTRY</span></div><div><strong id="loadout-summary">.308 / 168 gr</strong><span id="rifle-label">LR-01 RANGE BOLT</span></div></div><label class="map-picker">CHOOSE YOUR RANGE<select id="map-select" aria-label="Choose range">${MAPS.map(m=>`<option value="${m.id}" ${m.id===ACTIVE_MAP.id?'selected':''}>${m.name} · ${m.plates.length} targets · ${m.plates.at(-1)!.yards.toLocaleString()} yd</option>`).join('')}</select><small>Changing ranges starts a fresh session.</small></label><div class="mode-choice"><button id="practice" class="selected">FREE PRACTICE</button><button id="challenge">PLATE CHALLENGE</button></div><button id="equipment-button" class="equipment-launch">RIFLE / CARTRIDGE / RETICLE <span>CONFIGURE ↗</span></button><button id="begin" class="primary" disabled>INITIALIZING BALLISTICS <span>↗</span></button><button id="restart" class="text-button hidden">RESTART SESSION</button><p id="engine-state" class="engine-state">Loading the WebAssembly solver…</p></section>
-    <section class="menu-settings panel"><div class="eyebrow">RANGE CONDITIONS <span>EDIT BETWEEN SHOTS</span></div><fieldset id="conditions"><label>Wind<select id="wind-mode"><option value="unknown">Unknown · read the flags</option><option value="set">Your average · changes and gusts</option><option value="steady">Steady and known · practice</option></select></label><div id="wind-known"><label>Wind speed <span>mph</span><input id="wind-speed" type="range" min="0" max="20" step=".5"><output id="wind-output"></output></label><label>Wind travels<select id="wind-direction"><option value="90">Left → right</option><option value="270">Right → left</option><option value="180">Toward shooter (headwind)</option><option value="0">Downrange (tailwind)</option><option value="45">Downrange + right</option><option value="225">Uprange + left</option></select></label></div><label id="wind-variation-row">Changes and gusts <span>%</span><input id="wind-variation" type="range" min="0" max="50" step="5"><output id="variation-output"></output></label><div class="condition-grid"><label>Temperature °C<input id="temperature" type="number" min="-10" max="40" step="1"></label><label>Station hPa<input id="pressure" type="number" min="800" max="1050" step=".25"></label><label>Humidity %<input id="humidity" type="number" min="0" max="100" step="5"></label></div><details id="physics"><summary>BALLISTIC EFFECTS</summary><div class="toggles physics-toggles"><label><input id="spinDrift" type="checkbox"> Spin drift</label><label><input id="aerodynamicJump" type="checkbox"> Aerodynamic jump</label><label><input id="coriolis" type="checkbox"> Earth rotation</label><label><input id="steppedBc" type="checkbox"> BC by speed</label></div><div class="condition-grid"><label>Latitude °N<input id="latitudeDeg" type="number" min="-90" max="90" step="1"></label><label>Range bearing °<input id="bearingDeg" type="number" min="0" max="359" step="1"></label><label>Powder fps / °C<input id="powderFpsPerC" type="number" min="0" max="10" step=".1"></label></div><p id="physics-note" class="physics-note"></p></details></fieldset><div class="toggles"><label><input id="sway" type="checkbox"> Breathing sway</label><label><input id="spread" type="checkbox"> Shot spread</label><label><input id="guidance-toggle" type="checkbox"> Calculated guidance</label><label><input id="mute" type="checkbox"> Mute audio</label><label><input id="tracer" type="checkbox"> Visual tracer</label><label><input id="vapor" type="checkbox"> Vapor trail</label><label><input id="eyebox" type="checkbox"> Eye position</label><label><input id="showSpeed" type="checkbox"> Show speed</label></div><details id="spread-settings"><summary>SHOT SPREAD</summary><div class="condition-grid"><label>Velocity SD fps<input id="velocitySdFps" type="number" min="0" max="60" step="1"></label><label>5-shot group MOA<input id="groupMoa" type="number" min="0" max="5" step=".05"></label><label>Wobble mil<input id="wobbleMil" type="number" min="0" max=".5" step=".01"></label></div><p class="physics-note">Shot spread covers velocity and rifle precision. Wobble follows the sway switch and is five times smaller while you hold steady.</p></details><details class="touch-help"><summary>TOUCH CONTROLS</summary><p>Drag on the range: aim · Pinch or + / −: zoom<br>Hold STEADY with one thumb, tap FIRE with the other<br>Tap an arrow on the turret for 0.1 mil; hold it to spin<br>PARALLAX − / +: sharpen the picture at your distance<br>‹ › choose the plate shown on the card<br>− / + on the card: your wind call · Tap METER to use its reading</p></details><details class="key-help"><summary>MOUSE & KEYBOARD</summary><p>Mouse / drag to aim · Click or F to fire<br>Space / right click: scope · Wheel: 4–25×<br>Q / E: parallax closer / farther<br>Shift: steady · Arrow keys: 0.1 mil turrets<br>1–9: select plate · [ / ]: previous / next<br>Z: zero turrets<br>N / M: wind call left / right · B: call the meter<br>R: reload · V: shot review · , / . : other shots · P: replay<br>H: hide cards<br>C: rifle / cartridge / reticle<br>Escape: pause & release mouse<br>In scope, fine aim with I / J / K / L.</p></details><p id="solver-credit" class="solver-credit">G7 POINT-MASS SOLVER · JS-BALLISTICS<br>100 YD ZERO · 1.5 IN SIGHT HEIGHT</p></section>
+    <section class="menu-settings panel"><div class="eyebrow">RANGE CONDITIONS <span>EDIT BETWEEN SHOTS</span></div><fieldset id="conditions"><label>Wind<select id="wind-mode"><option value="unknown">Unknown · read the flags</option><option value="set">Your average · changes and gusts</option><option value="steady">Steady and known · practice</option></select></label><div id="wind-known"><label>Wind speed <span>mph</span><input id="wind-speed" type="range" min="0" max="20" step=".5"><output id="wind-output"></output></label><label>Wind travels<select id="wind-direction"><option value="90">Left → right</option><option value="270">Right → left</option><option value="180">Toward shooter (headwind)</option><option value="0">Downrange (tailwind)</option><option value="45">Downrange + right</option><option value="225">Uprange + left</option></select></label></div><label id="wind-variation-row">Changes and gusts <span>%</span><input id="wind-variation" type="range" min="0" max="50" step="5"><output id="variation-output"></output></label><div class="condition-grid"><label>Temperature °C<input id="temperature" type="number" min="-10" max="40" step="1"></label><label>Station hPa<input id="pressure" type="number" min="800" max="1050" step=".25"></label><label>Humidity %<input id="humidity" type="number" min="0" max="100" step="5"></label></div><details id="physics"><summary>BALLISTIC EFFECTS</summary><div class="toggles physics-toggles"><label><input id="spinDrift" type="checkbox"> Spin drift</label><label><input id="aerodynamicJump" type="checkbox"> Aerodynamic jump</label><label><input id="coriolis" type="checkbox"> Earth rotation</label><label><input id="steppedBc" type="checkbox"> BC by speed</label></div><div class="condition-grid"><label>Latitude °N<input id="latitudeDeg" type="number" min="-90" max="90" step="1"></label><label>Range bearing °<input id="bearingDeg" type="number" min="0" max="359" step="1"></label><label>Powder fps / °C<input id="powderFpsPerC" type="number" min="0" max="10" step=".1"></label></div><p id="physics-note" class="physics-note"></p></details></fieldset><div class="toggles"><label><input id="sway" type="checkbox"> Breathing sway</label><label><input id="spread" type="checkbox"> Shot spread</label><label><input id="guidance-toggle" type="checkbox"> Calculated guidance</label><label><input id="mute" type="checkbox"> Mute audio</label><label><input id="tracer" type="checkbox"> Visual tracer</label><label><input id="vapor" type="checkbox"> Vapor trail</label><label><input id="eyebox" type="checkbox"> Eye position</label><label><input id="showSpeed" type="checkbox"> Show speed</label></div><details id="spread-settings"><summary>SHOT SPREAD</summary><div class="condition-grid"><label>Velocity SD fps<input id="velocitySdFps" type="number" min="0" max="60" step="1"></label><label>5-shot group MOA<input id="groupMoa" type="number" min="0" max="5" step=".05"></label><label>Wobble mil<input id="wobbleMil" type="number" min="0" max=".5" step=".01"></label></div><p class="physics-note">Shot spread covers velocity and rifle precision. Wobble follows the sway switch and is five times smaller while you hold steady.</p></details><details class="touch-help"><summary>TOUCH CONTROLS</summary><p>Drag on the range: aim · Pinch or + / −: zoom<br>Hold STEADY with one thumb, tap FIRE with the other<br>Tap an arrow on the turret for 0.1 mil; hold it to spin<br>PARALLAX − / +: sharpen the picture at your distance<br>‹ › choose the plate shown on the card<br>− / + on the card: your wind call · Tap METER to use its reading</p></details><details class="key-help"><summary>MOUSE & KEYBOARD</summary><p>Mouse / drag to aim · Click or F to fire<br>Space / right click: scope · Wheel: 5–25×<br>Q / E: parallax closer / farther<br>Shift: steady · Arrow keys: 0.1 mil turrets<br>1–9: select plate · [ / ]: previous / next<br>Z: zero turrets<br>N / M: wind call left / right · B: call the meter<br>R: reload · V: shot review · , / . : other shots · P: replay<br>H: hide cards<br>C: rifle / cartridge / reticle<br>Escape: pause & release mouse<br>In scope, fine aim with I / J / K / L.</p></details><p id="solver-credit" class="solver-credit">G7 POINT-MASS SOLVER · JS-BALLISTICS<br>100 YD ZERO · 1.5 IN SIGHT HEIGHT</p></section>
   </div><div id="error" class="hidden" role="alert"></div>`;
 
 function createAdapter(profile:BallisticProfile){
@@ -80,7 +80,7 @@ let scene:RangeScene;
 let started=false,paused=true,mode:'practice'|'challenge'='practice',scoped=false,selected=0;
 let aim:Aim=sightAt(PLATES[0]),ammo=rifle().capacity,shots=0,hits=0,misses=0,hitPlates=new Set<number>();
 let clock=0,lastFrame=performance.now(),lastFire=-99,reloadStart=-99,boltPlayed=true,solving=false,review=false,cards=true;
-let flights:{flight:Flight;selected:number;conditions:Conditions;path:Sample[]}[]=[];
+let flights:{flight:Flight;record:ShotRecord;selected:number;conditions:Conditions;path:Sample[];/** This hit completed the challenge. */cleared?:boolean}[]=[];
 type Flown={record:ShotRecord;path:Sample[];impact:Impact;parts?:Breakdown};
 /** Every shot of the session, as inputs; `reviewed` is the one in the review panel, flown again when needed. */
 let records:ShotRecord[]=[],reviewed:Flown|undefined,lastShot:Flown|undefined;
@@ -128,7 +128,7 @@ try{scene=new RangeScene($<HTMLCanvasElement>('world'),matchMedia('(pointer: coa
 scene.setRifle(loadout.rifleId);
 const equipment=new EquipmentMenu({getActive:()=>loadout,canApply:()=>adapter.ready&&!solving&&!flights.length&&clock-reloadStart>=2.2&&clock-lastFire>=cycleTime(),apply:async(next)=>{
   physicsVersion++;const nextAdapter=createAdapter(next.profile);await nextAdapter.init();
-  adapter=nextAdapter;loadout=copyLoadout(next);scene.setRifle(next.rifleId);ammo=rifle().capacity;aim.elevation=aim.windage=0;lastFire=reloadStart=-99;boltPlayed=true;guidanceVersion++;updateHUD();syncSettings();await recalculate();toast('Setup applied · Turrets reset · Fresh magazine');
+  session++;adapter=nextAdapter;loadout=copyLoadout(next);scene.setRifle(next.rifleId);ammo=rifle().capacity;aim.elevation=aim.windage=0;lastFire=reloadStart=-99;boltPlayed=true;guidanceVersion++;updateHUD();syncSettings();await recalculate();toast('Setup applied · Turrets reset · Fresh magazine');
 }});
 function openEquipment(){if(started&&!paused)setPause(true);equipment.open();}
 function select(id:number){selected=clamp(id,0,PLATES.length-1);updateHUD();void recalculate();}
@@ -138,7 +138,7 @@ function updateHUD(){
   $('target-buttons').innerHTML=PLATES.map(t=>`<button data-target="${t.id}" class="${t.id===selected?'active':''} ${hitPlates.has(t.id)?'hit':''}" title="${t.yards} yards, ${Math.round(t.width/.0254)} inch ${t.shape}">${t.yards}<i>${hitPlates.has(t.id)?'✓':'·'}</i></button>`).join('');
   $('elevation').innerHTML=`${signed(aim.elevation)} <small>MIL</small>`;{const t=turret(aim.elevation);$('turn').textContent=t.turn>0?`TURN ${t.turn+1} · ${t.reading.toFixed(1)}`:aim.elevation<=ZERO_STOP?'ZERO STOP':'TURN 1';}$('focus-label').textContent=focusText();
   $('windage').innerHTML=`${signed(aim.windage)} <small>MIL</small>`;
-  $('zoom-label').textContent=$('touch-zoom-label').textContent=`${prefs.zoom}×`;$('zoom-fill').style.width=`${(prefs.zoom-4)/21*100}%`;
+  $('zoom-label').textContent=$('touch-zoom-label').textContent=`${prefs.zoom}×`;$('zoom-fill').style.width=`${(prefs.zoom-5)/20*100}%`;
   $('shots').textContent=String(shots);$('hits').textContent=String(hits);$('misses').textContent=String(misses);
   $('challenge-progress').textContent=`${hitPlates.size} / ${PLATES.length} PLATES${hitPlates.size===PLATES.length?' · RANGE CLEARED':''}`;
   $('mode-label').textContent=mode==='challenge'?'PLATE CHALLENGE':'FREE PRACTICE';
@@ -153,14 +153,17 @@ function updateHUD(){
   $('guidance').classList.toggle('hidden',!prefs.guidance);
 }
 async function recalculate(){
-  if(!adapter.ready)return;const version=++guidanceVersion;solution=undefined;odds=undefined;$('guide-odds').textContent='';$('guide-e').textContent='…';$('guide-w').textContent='…';
+  if(!adapter.ready)return;const version=++guidanceVersion;solution=undefined;odds=perMph=undefined;$('guide-odds').textContent=$('guide-mph').textContent=$('guide-time').textContent='';$('guide-e').textContent='…';$('guide-w').textContent='…';
   try{const result=await adapter.guidance(cardConditions(),PLATES[selected]);if(version!==guidanceVersion)return;solution=result;
-    $('guide-e').textContent=`${result.elevation.toFixed(2)} U`;$('guide-w').textContent=`${Math.abs(result.windage).toFixed(2)} ${result.windage<0?'L':'R'}`;
-    $('guide-time').textContent=`MIL · ${result.time.toFixed(2)} s TOF · ${Math.round(result.velocity)} m/s`;
+    $('guide-e').textContent=`${Math.abs(result.elevation).toFixed(2)} ${result.elevation<0?'D':'U'}`;$('guide-w').textContent=`${Math.abs(result.windage).toFixed(2)} ${result.windage<0?'L':'R'}`;
+    $('guide-time').textContent=`${result.elevation<ZERO_STOP?'BELOW ZERO STOP: HOLD LOW':'MIL'} · ${result.time.toFixed(2)} s TOF · ${Math.round(result.velocity)} m/s`;
     await updateOdds(version);
   }catch(e){if(version===guidanceVersion){solution=undefined;$('guide-e').textContent='—';$('guide-w').textContent='—';$('guide-time').textContent='No solution at this distance for this profile.';toast(`Guidance unavailable: ${(e as Error).message}`);}}
 }
 async function updateOdds(version=guidanceVersion){
+  try{await workOutOdds(version);}catch(e){console.error(e);if(version===guidanceVersion)$('guide-odds').textContent='';}
+}
+async function workOutOdds(version:number){
   if(!solution)return;
   const card=cardConditions(),plate=PLATES[selected],chance=await adapter.odds(card,plate,solution,shotSpread(),prefs.sway?prefs.spreadSize.wobbleMil*STEADY:0);
   if(version!==guidanceVersion)return;
@@ -170,7 +173,7 @@ async function updateOdds(version=guidanceVersion){
     const wind=(right:number)=>({...card,windMph:Math.abs(right),windDeg:right<0?270:90});
     const [a,b]=[atZ(await adapter.trajectory(wind(call-.5),aimed,reach),plate.z),atZ(await adapter.trajectory(wind(call+.5),aimed,reach),plate.z)];
     if(version!==guidanceVersion)return;
-    if(a&&b){const mil=Math.abs(b.x-a.x)/Math.hypot(plate.x,plate.z)*1000;perMph=mil;$('guide-mph').textContent=`${touch.enabled?'1 MPH':'1 MPH WRONG'} = ${mil.toFixed(2)} MIL · ${(mil*Math.hypot(plate.x,plate.z)/25.4).toFixed(0)} IN`;}
+    if(a&&b){const mil=Math.abs(b.x-a.x)*Math.cos(sightAt(plate).yaw)/Math.hypot(plate.x,plate.z)*1000;perMph=mil;$('guide-mph').textContent=`${touch.enabled?'1 MPH':'1 MPH WRONG'} = ${mil.toFixed(2)} MIL · ${(mil*Math.hypot(plate.x,plate.z)/25.4).toFixed(0)} IN`;}
   }
   odds=chance;const percent=`${chance>.995?'>99':chance<.01?'<1':Math.round(chance*100)}%`;
   $('guide-odds').textContent=prefs.windMode==='steady'?`HIT CHANCE ${percent} · STEADY`:touch.enabled?`${percent} HIT IF CALL RIGHT`:`HIT CHANCE ${percent} IF CALL IS RIGHT`;
@@ -180,7 +183,7 @@ function dial(e:number,w:number){
   const before=aim.elevation,side=aim.windage;
   aim.elevation=Math.round(clamp(before+e,ZERO_STOP,100)*10)/10;aim.windage=Math.round(clamp(side+w,-30,30)*10)/10;
   if(e<0&&aim.elevation===before)toast('Zero stop · the elevation turret goes no lower');
-  else audio.click(turret(before).turn!==turret(aim.elevation).turn);
+  else if(aim.elevation!==before||aim.windage!==side)audio.click(Math.max(0,turret(before).turn)!==Math.max(0,turret(aim.elevation).turn));
   updateHUD();
 }
 const focusText=()=>prefs.focus>=FOCUS_LIMITS[1]?'∞':String(Math.round(prefs.focus/(prefs.focus<200?5:prefs.focus<1000?10:50))*(prefs.focus<200?5:prefs.focus<1000?10:50));
@@ -196,20 +199,24 @@ function viewAim():Aim {
   if(replay)return heldAim(replay.record);
   const hold=currentHold();return {...aim,yaw:aim.yaw+hold.yaw,pitch:aim.pitch+hold.pitch};
 }
+/** Only steel answers; a miss is over when it lands. */
+const returnDelay=(impact:Impact,tempC:number)=>impact.kind==='steel'?soundDelay(impact.point,tempC):0;
+/** Counts restarts and new setups. Anything still being worked out for an earlier one is dropped. */
+let session=0;
 async function fire(){
   if(replay){endReplay();return;}
   if(paused||solving||!adapter.ready||clock-lastFire<cycleTime()||clock-reloadStart<2.2)return;
   if(!ammo){toast(touch.enabled?'Magazine empty · Tap RELOAD':'Magazine empty · Press R to reload');return;}
-  solving=true;const conditions=actualConditions(),number=shots+1,judged=prefs.windMode!=='steady';
+  solving=true;const mine=session,conditions=actualConditions(),number=shots+1,judged=prefs.windMode!=='steady';
   const record:ShotRecord={number,adapter,conditions,...(judged?{wind:{field,at:clock},called:calledWind()}:{}),aim:{...aim},hold:currentHold(),draw:prefs.spread?drawShot(seed,number,prefs.spreadSize):NO_DRAW,selected,loadout:copyLoadout(loadout)};
   try {
-    const path=await flyShot(record);if(paused){solving=false;return;}
+    const path=await flyShot(record);if(paused||mine!==session)return;
     const impact=collide(path);lastFire=clock;boltPlayed=false;ammo--;shots++;audio.fire();if(prefs.eyebox)head.recoil(rifle().recoil);
-    flights.push({flight:new Flight(path,impact,soundDelay(impact.point,conditions.tempC)),selected:record.selected,conditions,path});
+    flights.push({record,flight:new Flight(path,impact,returnDelay(impact,conditions.tempC)),selected:record.selected,conditions,path});
     records.push(record);if(records.length>500)records.shift();
     lastShot=reviewed={record,path,impact};$('conditions').setAttribute('disabled','');updateHUD();
     $('shot-status').textContent='IN FLIGHT';
-  }catch(e){fatal(e);}finally{solving=false;}
+  }catch(e){console.error(e);toast(`That shot could not be computed: ${(e as Error).message}`);}finally{solving=false;}
 }
 function reload(){if(paused||replay||clock-reloadStart<2.2||clock-lastFire<cycleTime()||ammo===rifle().capacity)return;reloadStart=clock;audio.reload();toast(`Reloading · ${rifle().capacity} round magazine`);}
 function setPause(value:boolean){
@@ -228,12 +235,16 @@ async function capture(){
 }
 async function begin(){if(!adapter.ready)return;started=true;setPause(false);await capture();toast(touch.enabled?'Drag to aim · Hold STEADY · Tap FIRE':'Space to scope · Click or F to fire · C for equipment');}
 function restart(){
-  ammo=rifle().capacity;shots=hits=misses=0;hitPlates.clear();flights=[];records=[];lastShot=reviewed=undefined;seed=newSeed();wobbleScale=1;endReplay();clock=0;renewWind();lastFire=reloadStart=-99;boltPlayed=true;solving=false;review=false;scoped=false;document.body.classList.remove('scoped');selected=0;aim=sightAt(PLATES[0]);scene.reset();$('review').classList.add('hidden');$('conditions').removeAttribute('disabled');updateHUD();void recalculate();
+  session++;  ammo=rifle().capacity;shots=hits=misses=0;hitPlates.clear();flights=[];records=[];lastShot=reviewed=undefined;seed=newSeed();wobbleScale=1;endReplay();clock=0;renewWind();lastFire=reloadStart=-99;boltPlayed=true;solving=false;review=false;scoped=false;document.body.classList.remove('scoped');selected=0;aim=sightAt(PLATES[0]);scene.reset();$('review').classList.add('hidden');$('conditions').removeAttribute('disabled');updateHUD();void recalculate();
   if(started){setPause(false);void capture();}toast('Fresh magazine. Fresh range.');
 }
 function showReview(){
   $('review').classList.toggle('hidden',!review);if(!review){scene.showReview(undefined);return;}
-  if(!reviewed){scene.showReview(undefined);return;}
+  const flying=!!reviewed&&flights.some(f=>f.record===reviewed!.record&&!f.flight.impacted);
+  if(!reviewed||flying){
+    scene.showReview(undefined);$('review-title').textContent='LAST SHOT';$('review-chart').innerHTML='';
+    $('review-result').textContent=flying?'IN FLIGHT':'No shot recorded';$('review-data').textContent=flying?'The result appears when the bullet lands.':'Fire a round to inspect its flight.';return;
+  }
   const {impact,path,record,parts}=reviewed,p=PLATES[record.selected],plane=atZ(path,p.z);
   $('review-title').textContent=record.number===shots?'LAST SHOT':`SHOT ${record.number} OF ${shots}`;
   if(!parts)void explain(reviewed);
@@ -248,7 +259,7 @@ function showReview(){
 const cm=(v:number,plus:string,minus:string)=>`${Math.abs(v*100).toFixed(1)} ${v<0?minus:plus}`;
 /** Adds what caused the distance from the plate's centre. */
 async function explain(shot:Flown){
-  const parts=await breakdown(shot.record);
+  const parts=await breakdown(shot.record).catch(()=>undefined);
   if(!parts||shot!==reviewed||!review)return;
   shot.parts=parts;showReview();
 }
@@ -264,13 +275,14 @@ async function browse(step:number){
   if(!reviewed||replay)return;
   const next=records[clamp(records.indexOf(reviewed.record)+step,0,records.length-1)];
   if(next===reviewed.record)return;
-  const path=await flyShot(next);reviewed={record:next,path,impact:collide(path)};if(review)showReview();
+  const before=reviewed,path=await flyShot(next).catch(()=>undefined);if(!path||reviewed!==before)return;
+  reviewed={record:next,path,impact:collide(path)};if(review)showReview();
 }
 /** Plays the reviewed shot again at half speed, through the scope as it was held. It is not scored. */
 function startReplay(){
   if(!reviewed||replay||paused||solving||flights.length||clock-reloadStart<2.2)return;
   const {record,path,impact}=reviewed;
-  replay={record,flight:new Flight(path,impact,soundDelay(impact.point,record.conditions.tempC)),wasScoped:scoped};
+  replay={record,flight:new Flight(path,impact,returnDelay(impact,record.conditions.tempC)),wasScoped:scoped};
   setScoped(true);document.body.classList.add('replaying');audio.fire();toast(`Replay · shot ${record.number} · half speed`);
 }
 function endReplay(){
@@ -283,7 +295,8 @@ function applyConditions(){
   if(flights.length){toast('Conditions stay fixed until every shot has finished.');syncSettings();return;}
   const fields=[['temperature',-10,40],['pressure',800,1050],['humidity',0,100]] as const;
   for(const [id,min,max] of fields){const el=$<HTMLInputElement>(id);if(el.value===''||!Number.isFinite(el.valueAsNumber)){syncSettings();return;}el.value=String(clamp(el.valueAsNumber,min,max));}
-  prefs.conditions={windMph:+$<HTMLInputElement>('wind-speed').value,windDeg:+$<HTMLSelectElement>('wind-direction').value,tempC:+$<HTMLInputElement>('temperature').value,pressureHpa:+$<HTMLInputElement>('pressure').value,humidity:+$<HTMLInputElement>('humidity').value/100};prefs.windMode=$<HTMLSelectElement>('wind-mode').value as WindMode;prefs.windVariation=+$<HTMLInputElement>('wind-variation').value;renewWind();save();syncSettings();updateHUD();void recalculate();
+  const windWas=[prefs.windMode,prefs.windVariation,prefs.conditions.windMph,prefs.conditions.windDeg].join();
+  prefs.conditions={windMph:+$<HTMLInputElement>('wind-speed').value,windDeg:+$<HTMLSelectElement>('wind-direction').value,tempC:+$<HTMLInputElement>('temperature').value,pressureHpa:+$<HTMLInputElement>('pressure').value,humidity:+$<HTMLInputElement>('humidity').value/100};prefs.windMode=$<HTMLSelectElement>('wind-mode').value as WindMode;prefs.windVariation=+$<HTMLInputElement>('wind-variation').value;if([prefs.windMode,prefs.windVariation,prefs.conditions.windMph,prefs.conditions.windDeg].join()!==windWas)renewWind();save();syncSettings();updateHUD();void recalculate();
 }
 async function applyPhysics(){
   if(flights.length||solving||!adapter.ready){toast('Conditions stay fixed until every shot has finished.');syncSettings();return;}
@@ -301,7 +314,7 @@ function physicsNote(){
   if(!data)return 'No length or twist data for this bullet: spin drift, jump and BC by speed have no effect.';
   return `${data.lengthInches.toFixed(2)} in bullet (estimated) · 1:${data.twistInches} right-hand twist`+(data.bcByMach?'':' · your own BC is used at every speed');
 }
-function syncSettings(){$<HTMLSelectElement>('wind-mode').value=prefs.windMode;$('wind-known').classList.toggle('hidden',prefs.windMode==='unknown');$('wind-variation-row').classList.toggle('hidden',prefs.windMode==='steady');$<HTMLInputElement>('wind-variation').value=String(prefs.windVariation);$('variation-output').textContent=`${prefs.windVariation}%`;$<HTMLInputElement>('spread').checked=prefs.spread;for(const [k] of SPREAD_NUMBERS)$<HTMLInputElement>(k).value=String(prefs.spreadSize[k]);for(const k of PHYSICS_SWITCHES)$<HTMLInputElement>(k).checked=prefs.physics[k];for(const [k] of PHYSICS_NUMBERS)$<HTMLInputElement>(k).value=String(prefs.physics[k]);$('physics-note').textContent=physicsNote();const c=prefs.conditions;$<HTMLInputElement>('wind-speed').value=String(c.windMph);$('wind-output').textContent=`${c.windMph.toFixed(1)} mph`;$<HTMLSelectElement>('wind-direction').value=String(c.windDeg);$<HTMLInputElement>('temperature').value=String(c.tempC);$<HTMLInputElement>('pressure').value=String(c.pressureHpa);$<HTMLInputElement>('humidity').value=String(c.humidity*100);$<HTMLInputElement>('sway').checked=prefs.sway;$<HTMLInputElement>('guidance-toggle').checked=prefs.guidance;$<HTMLInputElement>('mute').checked=prefs.muted;$<HTMLInputElement>('tracer').checked=prefs.tracer;$<HTMLInputElement>('vapor').checked=prefs.vapor;$<HTMLInputElement>('eyebox').checked=prefs.eyebox;$<HTMLInputElement>('showSpeed').checked=prefs.showSpeed;}
+function syncSettings(){$<HTMLSelectElement>('wind-mode').value=prefs.windMode;$('wind-known').classList.toggle('hidden',prefs.windMode==='unknown');$('wind-variation-row').classList.toggle('hidden',prefs.windMode==='steady');$<HTMLInputElement>('wind-variation').value=String(prefs.windVariation);$('variation-output').textContent=`${prefs.windVariation}%`;$<HTMLInputElement>('spread').checked=prefs.spread;for(const [k] of SPREAD_NUMBERS)$<HTMLInputElement>(k).value=String(prefs.spreadSize[k]);for(const k of PHYSICS_SWITCHES)$<HTMLInputElement>(k).checked=prefs.physics[k];for(const [k] of PHYSICS_NUMBERS)$<HTMLInputElement>(k).value=String(prefs.physics[k]);$('physics-note').textContent=physicsNote();const c=prefs.conditions;$<HTMLInputElement>('wind-speed').value=String(c.windMph);$('wind-output').textContent=`${c.windMph.toFixed(1)} mph`;$<HTMLSelectElement>('wind-direction').value=String(c.windDeg);$<HTMLInputElement>('temperature').value=String(c.tempC);$<HTMLInputElement>('pressure').value=String(c.pressureHpa);$<HTMLInputElement>('humidity').value=String(Math.round(c.humidity*100));$<HTMLInputElement>('sway').checked=prefs.sway;$<HTMLInputElement>('guidance-toggle').checked=prefs.guidance;$<HTMLInputElement>('mute').checked=prefs.muted;$<HTMLInputElement>('tracer').checked=prefs.tracer;$<HTMLInputElement>('vapor').checked=prefs.vapor;$<HTMLInputElement>('eyebox').checked=prefs.eyebox;$<HTMLInputElement>('showSpeed').checked=prefs.showSpeed;}
 
 $('begin').onclick=()=>void begin();$('restart').onclick=restart;$('menu-button').onclick=()=>{if(started)setPause(true);};
 $('equipment-button').onclick=openEquipment;$('hud-equipment').onclick=openEquipment;$('fire-button').onclick=()=>void fire();
@@ -350,7 +363,7 @@ $('world').addEventListener('pointerdown',e=>{if(replay&&e.pointerType==='touch'
 $('world').addEventListener('mousedown',e=>{if(paused)return;if(replay){endReplay();return;}$('world').focus();if(e.button===2){scope();return;}if(e.button===0){if(document.pointerLockElement)void fire();else{dragging=true;dragDistance=0;}}});
 document.addEventListener('mouseup',e=>{if(e.button===0&&dragging&&dragDistance<4&&!paused)void fire();dragging=false;});document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('mousemove',e=>{if(paused||replay||(!document.pointerLockElement&&!dragging))return;if(dragging)dragDistance+=Math.hypot(e.movementX,e.movementY);const sensitivity=.0011/(scoped?viewZoom():1);aim.yaw=clamp(aim.yaw+e.movementX*sensitivity,-.6,.6);aim.pitch=clamp(aim.pitch-e.movementY*sensitivity,-.15,.23);});
-function setZoom(value:number){prefs.zoom=clamp(value,4,25);save();updateHUD();}
+function setZoom(value:number){prefs.zoom=clamp(value,5,25);save();updateHUD();}
 window.addEventListener('wheel',e=>{if(paused)return;e.preventDefault();setZoom(prefs.zoom+(e.deltaY<0?1:-1));},{passive:false});
 window.addEventListener('resize',()=>scene.resize());
 let pinchZoom=0;
@@ -361,7 +374,7 @@ const touch:TouchControls=new TouchControls($('world'),$('app'),{
     const radiansPerPixel=2*Math.tan((scoped?scopeFov(viewZoom()):58*Math.PI/180)/2)/innerHeight*(scoped?.5:1);
     aim.yaw=clamp(aim.yaw+dx*radiansPerPixel,-.6,.6);aim.pitch=clamp(aim.pitch-dy*radiansPerPixel,-.15,.23);
   },
-  pinch(factor){if(paused)return;if(Math.round(pinchZoom)!==prefs.zoom)pinchZoom=prefs.zoom;pinchZoom=clamp(pinchZoom*factor,4,25);if(Math.round(pinchZoom)!==prefs.zoom)setZoom(Math.round(pinchZoom));},
+  pinch(factor){if(paused)return;if(Math.round(pinchZoom)!==prefs.zoom)pinchZoom=prefs.zoom;pinchZoom=clamp(pinchZoom*factor,5,25);if(Math.round(pinchZoom)!==prefs.zoom)setZoom(Math.round(pinchZoom));},
   fire(){void fire();},scope(){if(!paused)scope();},reload,
   steady(held){if(held&&!paused)keys.add('ShiftLeft');else keys.delete('ShiftLeft');},
   review(){if(!paused){review=!review;showReview();}},
@@ -372,7 +385,7 @@ const optic=$<HTMLCanvasElement>('optic'),ctx=optic.getContext('2d')!;
 /** Eyepiece radius in CSS pixels. Phones: as large as fits, leaving the sides free for thumbs in landscape. */
 function eyepieceRadius(){
   const w=innerWidth,h=innerHeight;
-  return !touch.enabled?Math.min(h*.405,w*.34):w>h?Math.min(h*.47,w/2-175):Math.min(h*.3,w*.47);
+  return Math.max(40,!touch.enabled?Math.min(h*.405,w*.34):w>h?Math.min(h*.47,w/2-175):Math.min(h*.3,w*.47));
 }
 /** Zoom for the camera and the reticle together, so they always agree. The field is that of a real 5-25x56 scope. */
 function viewZoom(){return eyepieceZoom(prefs.zoom,2*eyepieceRadius()/innerHeight);}
@@ -394,21 +407,24 @@ function drawOptic(){
   if(touch.enabled)return; // The turret panel already shows the magnification.
   ctx.fillStyle='#bfc6b8';ctx.font='10px monospace';ctx.textAlign='center';ctx.fillText(`${RETICLES.find(r=>r.id===loadout.reticle)!.name.toUpperCase()}  /  ${prefs.zoom}×  /  MIL FFP`,cx,cy+r+35);
 }
+/** The page is only touched when something changed, not at every picture. */
+const shown=new Map<string,string>();
+function put(id:string,html:string){if(shown.get(id)===html)return;shown.set(id,html);$(id).innerHTML=html;}
 function landmarks(){
-  if(scoped||paused){$('landmarks').innerHTML='';return;}
+  if(scoped||paused){put('landmarks','');return;}
   scene.camera.updateMatrixWorld();
-  $('landmarks').innerHTML=PLATES.filter(p=>!touch.enabled||p.id===selected).map(p=>{const v=scene.plates[p.id].getWorldPosition(scene.camera.position.clone());v.y+=p.height/2+1;v.project(scene.camera);if(v.z>1||Math.abs(v.x)>1||Math.abs(v.y)>1)return '';return `<div class="landmark ${p.id===selected?'selected':''}" style="--lift:${(p.id%3)*34}px;left:${(v.x*.5+.5)*100}%;top:calc(${(-v.y*.5+.5)*100}% - ${(p.id%3)*34}px)"><span>${p.id+1}</span>${p.yards} YD</div>`;}).join('');
+  put('landmarks',PLATES.filter(p=>!touch.enabled||p.id===selected).map(p=>{const v=scene.plates[p.id].getWorldPosition(scene.camera.position.clone());v.y+=p.height/2+1;v.project(scene.camera);if(v.z>1||Math.abs(v.x)>1||Math.abs(v.y)>1)return '';return `<div class="landmark ${p.id===selected?'selected':''}" style="--lift:${(p.id%3)*34}px;left:${(v.x*.5+.5)*100}%;top:calc(${(-v.y*.5+.5)*100}% - ${(p.id%3)*34}px)"><span>${p.id+1}</span>${p.yards} YD</div>`;}).join(''));
 }
 const head=new Head();let testEye:EyePosition|undefined;let lastView={yaw:0,pitch:0},speedFrames=0,speedSince=0;
 function frame(now:number){
   requestAnimationFrame(frame);const rawDt=(now-lastFrame)/1000;lastFrame=now;const dt=paused?0:Math.max(0,rawDt);clock+=dt;
   if(!paused){
     wobbleScale+=((steadying()?STEADY:1)-wobbleScale)*(1-Math.exp(-dt/.25));
-    const nudge=dt*(scoped?.0008:.06);aim.yaw+=((keys.has('KeyL')?1:0)-(keys.has('KeyJ')?1:0))*nudge;aim.pitch+=((keys.has('KeyI')?1:0)-(keys.has('KeyK')?1:0))*nudge;
+    const nudge=dt*(scoped?.0008:.06);aim.yaw+=((keys.has('KeyL')?1:0)-(keys.has('KeyJ')?1:0))*nudge;aim.pitch+=((keys.has('KeyI')?1:0)-(keys.has('KeyK')?1:0))*nudge;aim.yaw=clamp(aim.yaw,-.6,.6);aim.pitch=clamp(aim.pitch,-.15,.23);
     if(!boltPlayed&&clock-lastFire>.55){audio.bolt();boltPlayed=true;}
     if(reloadStart>-90&&clock-reloadStart>=2.2){ammo=rifle().capacity;reloadStart=-99;updateHUD();}
-    for(const s of flights){const event=s.flight.advance(dt);if(event.impact){scene.impact(s.flight.impact,clock);if(s.flight.impact.kind==='steel'){hits++;hitPlates.add(s.flight.impact.plate!.id);$('shot-status').textContent='IMPACT';}else{misses++;$('shot-status').textContent='MISS';}updateHUD();if(review)showReview();}
-      if(event.sound&&s.flight.impact.kind==='steel'){audio.steel(Math.hypot(s.flight.impact.point.x,s.flight.impact.point.z));toast(`STEEL · ${s.flight.impact.plate!.yards} yards${mode==='challenge'&&hitPlates.size===PLATES.length?' · ALL PLATES CLEARED':''}`);}
+    for(const s of flights){const event=s.flight.advance(dt);if(event.impact){scene.impact(s.flight.impact,clock);if(s.flight.impact.kind==='steel'){hits++;s.cleared=hitPlates.size===PLATES.length-1&&!hitPlates.has(s.flight.impact.plate!.id);hitPlates.add(s.flight.impact.plate!.id);$('shot-status').textContent='IMPACT';}else{misses++;$('shot-status').textContent='MISS';}updateHUD();if(review)showReview();}
+      if(event.sound&&s.flight.impact.kind==='steel'){audio.steel(Math.hypot(s.flight.impact.point.x,s.flight.impact.point.z));toast(`STEEL · ${s.flight.impact.plate!.yards} yards${mode==='challenge'&&s.cleared?' · ALL PLATES CLEARED':''}`);}
     }
     if(replay){
       const event=replay.flight.advance(dt/2),{impact}=replay.flight;
@@ -422,7 +438,7 @@ function frame(now:number){
   const age=clock-lastFire,recoil=age<.65?Math.exp(-age*7)*rifle().recoil*clamp(loadout.profile.weightGrains*loadout.profile.fps/(168*2700),.25,2):0,cycle=age>.55&&age<cycleTime()?(age-.55)/(cycleTime()-.55):0,reloading=clock-reloadStart<2.2?Math.sin((clock-reloadStart)/2.2*Math.PI):0;
   if(replay)$('shot-status').textContent=touch.enabled?'REPLAY · TAP TO STOP':'REPLAY · ANY KEY STOPS';
   else if(!flights.length)$('shot-status').textContent=reloading?'RELOADING':age<cycleTime()?'CYCLING BOLT':ammo?'READY':touch.enabled?'EMPTY · RELOAD':'EMPTY · R TO RELOAD';
-  $('steady-label').textContent=steadying()?'STEADY AIM':prefs.sway?'SUPPORTED · BREATHING':'SWAY DISABLED';
+  put('steady-label',steadying()?'STEADY AIM':prefs.sway?'SUPPORTED · BREATHING':'SWAY DISABLED');
   // A replay happens in the wind of its own shot.
   const shown=replay?.record.wind,when=shown&&replay?shown.at+replay.flight.elapsed:clock;
   scene.updateFlags(metres=>(shown?.field??field).reading(metres,when,1.5),when);drawMeter();

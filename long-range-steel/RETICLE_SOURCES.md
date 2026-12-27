@@ -18,13 +18,13 @@ Center dot 0.05 mil; fine lines 0.03 mil; line breaks 0.07 mil; horizontal subdi
 
 Source: [Athlon APRS6 FFP IR MIL, Cronus BTR GEN2 UHD manual, printed pages 4–5](https://athlonoptics.com/storage/2022/02/Athlon-APRS6-FFP-IR-MIL-Reticle-Manual-Cronus-BTR-GEN2.pdf).
 
-Table values: A1 fine line 0.025 mil; A2/A3 post widths 0.3 / 0.4 mil; B1/B2/B3 tick lengths 0.18 / 0.35 / 0.55 mil; C1/C2 intervals 0.2 / 1 mil; D1 center dot 0.04 mil; D2/D3 tree dots 0.05 / 0.10 mil. The tree runs from a ±1 mil first row to ±4 mil at 10 mil drop. The drawing's post transitions and center clearance are approximated.
+Table values: A1 fine line 0.025 mil; A2/A3 post widths 0.3 / 0.4 mil; B1/B2/B3 tick lengths 0.18 / 0.35 / 0.55 mil; C1/C2 intervals 0.2 / 1 mil; D1 center dot 0.04 mil; D2/D3 tree dots 0.05 / 0.10 mil. The tree runs from a ±1 mil first row to ±4 mil at 10 mil drop. The table also lists B4, 0.4 mil, for the even marks on the elevation line, but the sheet draws them as long as B3; the game follows the drawing. The drawing's post transitions and center clearance are approximated.
 
 ## Nightforce MIL-R
 
 Source: [Nightforce 2016 MIL-R sheet, both pages](https://www.nightforceoptics.com/content/files/downloads/NFO_MILRsheet_20160114.pdf). Selected version: ATACR 25× F1, 15 mil elevation scale. The sheet also covers SFP versions, which are not used here.
 
-Floating center cross spans 1.0 mil. Model-table main line B is 0.036 mil and post-outline C is 0.10 mil. F1 whole/half graduation lengths K/L are 0.8 / 0.4 mil; first whole references span 1.0 mil. The inverted-T ruler is 2 mil wide and 2 mil high, with 0.2 / 0.1 mil increments and an F1 line width of 0.029 mil. Horizontal main stadia span 10 mil, and lower elevation terminates at 15 mil. Offset ruler placement and post taper lengths are estimated from the F1 illustration.
+Floating center cross spans 1.0 mil. Model-table main line B is 0.036 mil and post-outline C is 0.10 mil. F1 whole/half graduation lengths K/L are 0.8 / 0.4 mil; first and last whole references span 1.0 mil. On the windage line the other whole and half marks hang below the line, 0.4 and 0.2 mil long as measured on the F1 drawing, with 0.2 mil marks from 4 to 5 mil. From 14 to 15 mil of elevation, even tenths are on the left and odd tenths on the right. The inverted-T ruler is 2 mil wide and 2 mil high, with 0.2 / 0.1 mil increments and an F1 line width of 0.029 mil. Horizontal main stadia span 10 mil, and lower elevation terminates at 15 mil. Offset ruler placement and post taper lengths are estimated from the F1 illustration.
 
 ## Existing choices
 

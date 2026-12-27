@@ -38,7 +38,7 @@ Granite Pass is the default for new players, a glacial valley between granite wa
 
 ## Play
 
-- **Enter the Range**, then **Space** or right-click to scope. Wheel changes magnification from 4× to 25×.
+- **Enter the Range**, then **Space** or right-click to scope. Wheel changes magnification from 5× to 25×.
 - Mouse aims when captured. When capture is unavailable, **drag to aim, click to fire**, or press **F**. Dragging does not fire. The on-screen FIRE button also works.
 - **The scope behaves like a 5-25x56.** Turn the **parallax** knob with **Q / E** (or − / +) until the plate is sharp: at the wrong setting the picture blurs and the reticle shifts over the target as your head moves. Swinging fast or firing moves your eye out of place and a black crescent or ring appears; it settles by itself. **Eye position** in the pause menu switches head movement off; focus blur stays.
 - **Shift** steadies the hold; sway can be disabled in the pause menu.
@@ -74,7 +74,7 @@ node android/build.mjs        # builds ..\LongRangeSteel.apk; needs the Android 
 node tests/apk-android.mjs    # plays the installed APK on a running emulator (ANDROID_SERIAL, default emulator-5580)
 ```
 
-**Updates:** releases are in the private repository `MDMTStudios/Long-Range-Steel`. Create a fine-grained GitHub key with access to only that repository and only *Contents: read*, and paste it once under **App updates** in the app's menu. The app then looks for a new release when it opens (at most every six hours), downloads it, checks it, and installs it when you leave the game with no shots in the session, or when you tap INSTALL NOW. Android asks once for permission to install; before Android 12 it asks every time.
+**Updates:** releases are in the repository `MDMTStudios/Long-Range-Steel`. No key or account is needed. The app looks for a new release when it opens (at most every six hours), downloads it, checks it, and installs it when you leave the game with no shots in the session, or when you tap INSTALL NOW. Android asks once for permission to install; before Android 12 it asks every time.
 
 ```sh
 node android/release.mjs "What changed"   # after commit and push: builds, publishes and checks a release
@@ -93,7 +93,7 @@ Cartridge presets: .308 Win / 168 gr ELD Match, 6.5 Creedmoor / 140 gr ELD Match
 
 Use a BC that matches the chosen drag model. Input bounds reject empty, nonfinite and out-of-range values. Applying a setup establishes its zero in standard, wind-free conditions, resets turrets and loads a fresh magazine. Shots and reloads must finish before applying changes. Up to 20 named setups can be saved locally; the active setup and preferences also persist. Applying a setup preserves session scoring.
 
-Reticles: **Nightforce MIL-XT style**, **Classic Mil-Dot**, and **Fine Mil Cross**. All use first focal plane angular scaling. The MIL-XT-style vector rendering uses the published 0.05 mil center dot, 0.2 mil holds and dotted tree; it is an approximation of the design and lettering, not an official Nightforce asset.
+Reticles: four more redrawn from published sheets (Vortex EBR-7C, Leupold PR2-MIL, Athlon APRS6, Nightforce MIL-R), plus **Nightforce MIL-XT style**, **Classic Mil-Dot**, and **Fine Mil Cross**. All use first focal plane angular scaling. The MIL-XT-style vector rendering uses the published 0.05 mil center dot, 0.2 mil holds and dotted tree; it is an approximation of the design and lettering, not an official Nightforce asset.
 
 ## Ballistics and effects
 
@@ -103,7 +103,7 @@ Reticles: **Nightforce MIL-XT style**, **Classic Mil-Dot**, and **Fine Mil Cross
 
 One world unit is one meter. Solver distance/height/windage are converted to world downrange/up/right with yaw rotation. Wind controls describe **air travel**: 0° downrange, 90° right, 180° toward the shooter, 270° left. Tests verify the signs, including the package's `directionFrom` argument behavior.
 
-Trajectories are sampled every 0.25 m. Plate-plane intersections sweep every segment; terrain checks subdivide to at most 0.1 m and intersect the same triangular heightfield (2 m grid in Dust Basin, 4 m on the larger maps) that is rendered. Flight playback and events use solver timestamps, not rendering-step physics. Recoil affects only the camera and model after the trajectory is fixed.
+Trajectories are sampled every 0.25 m. Plate-plane intersections sweep every segment; terrain checks subdivide to at most 0.1 m and intersect the same triangular heightfield (2 m grid in Dust Basin, 4 m on the larger maps) that is rendered. Beyond 1,000 m to the side or 2,720 m out on Granite Pass the picture uses a coarser grid, so dust there can appear up to about a metre off the drawn ground. Flight playback and events use solver timestamps, not rendering-step physics. Recoil affects only the camera and model after the trajectory is fixed.
 
 Tracer heads, their short tails and vapor sprites sample that same path, stop at impact and fade. They are optional visual aids, not a claim that the preset ammunition contains tracer composition or that vapor is atmospherically simulated. Steel audio occurs at solver flight time plus impact distance / temperature-adjusted sound speed. Sounds and scenery are original procedural assets.
 

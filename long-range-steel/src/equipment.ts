@@ -29,7 +29,7 @@ export class EquipmentMenu {
     this.el('cartridge-select').onchange=()=>{const p=CARTRIDGES.find(c=>c.id===this.input('cartridge-select').value);if(p){this.fillProfile(p.profile);this.describeSource(p.source);}else this.describeSource();};
     for(const [id,key] of [['velocity-unit','fps'],['diameter-unit','diameterInches'],['weight-unit','weightGrains']] as const){
       const el=this.input(id);el.dataset.previous=el.value;
-      el.onchange=()=>{const field=this.input('profile-'+key),n=Number(field.value);if(field.value.trim()&&Number.isFinite(n)){const canonical=field.value===field.dataset.lastDisplay?Number(field.dataset.canonical):n/Number(el.dataset.previous);field.value=String(Number((canonical*Number(el.value)).toFixed(6)));field.dataset.canonical=String(canonical);field.dataset.lastDisplay=field.value;}el.dataset.previous=el.value;this.unitLimits();};
+      el.onchange=()=>{const field=this.input('profile-'+key),n=Number(field.value);if(field.value.trim()&&Number.isFinite(n)){const canonical=field.value===field.dataset.lastDisplay?Number(field.dataset.canonical):n/Number(el.dataset.previous);field.value=String(Number((canonical*Number(el.value)).toFixed(6)));field.dataset.canonical=String(canonical);field.dataset.lastDisplay=field.value;}else delete field.dataset.lastDisplay;el.dataset.previous=el.value;this.unitLimits();};
     }
     for(const el of this.dialog.querySelectorAll<HTMLInputElement>('input'))el.addEventListener('input',()=>{this.input('cartridge-select').value='custom';this.describeSource();});
     this.el('profile-dragModel').onchange=()=>{this.input('cartridge-select').value='custom';this.describeSource();};
@@ -62,7 +62,7 @@ export class EquipmentMenu {
   private message(text:string,error=false){this.el('equipment-message').textContent=text;this.el('equipment-message').classList.toggle('invalid',error);}
   private persist(active=this.options.getActive()){localStorage.setItem('long-range-steel-equipment-v1',JSON.stringify({active,saved:this.saved}));}
   private saveDraft(){try{const p=this.read(),existing=this.saved.findIndex(x=>x.profile.name.toLowerCase()===p.profile.name.toLowerCase());if(existing<0&&this.saved.length>=20)throw new Error('Library full. Delete one of the 20 saved setups first.');if(existing>=0)this.saved[existing]=copyLoadout(p);else this.saved.push(copyLoadout(p));this.persist();this.savedOptions();this.input('saved-select').value=String(existing<0?this.saved.length-1:existing);this.message('Setup saved locally. Apply to use it on the range.');}catch(e){this.message(String((e as Error).message),true);}}
-  private deleteSaved(){const id=this.input('saved-select').value;if(id===''){this.message('Choose a saved setup to delete.',true);return;}this.saved.splice(Number(id),1);try{this.persist();this.savedOptions();this.message('Saved setup deleted. Active rifle is unchanged.');}catch{this.message('Browser storage is unavailable.',true);}}
+  private deleteSaved(){const id=this.input('saved-select').value;if(id===''){this.message('Choose a saved setup to delete.',true);return;}const [gone]=this.saved.splice(Number(id),1);try{this.persist();this.savedOptions();this.message('Saved setup deleted. Active rifle is unchanged.');}catch{this.saved.splice(Number(id),0,gone);this.message('Browser storage is unavailable.',true);}}
   private async applyDraft(){
     if(this.busy)return;
     if(!this.options.canApply()){this.message('A shot or reload is still active. Close this panel, return to the range, and let it finish first.',true);return;}

@@ -2,7 +2,7 @@
 
 ## Automated numerical checks
 
-`npm test`: 36 passing tests, with no skipped tests (2026-12-26). The version received from Codex had 26, not the 20 stated here before.
+`npm test`: every test passes and none is skipped (67 on 2026-12-27). The version received from Codex had 26, not the 20 stated here before.
 
 Coverage includes unit conversions, solver/world axes, exact target ranges, zero and sight height, wind signs and head/tailwind velocity effects, positive-up/right turret direction, 0.1 mil click size, FFP angular projection, small circular-plate segment intersections, and intersections with the rendered terrain heightfield.
 
@@ -49,7 +49,7 @@ Effect on the .308 preset's dial, 10 mph left-to-right, latitude 40, firing east
 
 Source: [js-ballistics upstream trajectory tests](https://github.com/o-murphy/js-ballistics/blob/master/__tests__/trajectory.test.ts), the G1/G7 reference tables read during implementation. These are **agreement with a software reference**, not independent physical validation. The integrated package is pinned to 3.2.1.
 
-Shared inputs: BC .223, 168 gr, .308 inch diameter, 1.282 inch length, 2750 ft/s, sight height 2 inches, ICAO atmosphere, 5 mph wind at package `directionFrom = -45°`. G1 uses zero elevation .001228 radians and no twist; G7 uses 4.221 MOA and 12 inch twist, matching the upstream case. Spin drift is enabled only in that reference test; game profiles disable it.
+Shared inputs: BC .223, 168 gr, .308 inch diameter, 1.282 inch length, 2750 ft/s, sight height 2 inches, ICAO atmosphere, 5 mph wind at package `directionFrom = -45°`. G1 uses zero elevation .001228 radians and no twist; G7 uses 4.221 MOA and 12 inch twist, matching the upstream case. In this comparison spin drift is on only for G7; in the game it is a switch, on by default.
 
 | Model | Range yd | Expected / actual ft/s | Expected / actual height in | Expected / actual drift in | Expected / actual time s |
 |---|---:|---|---|---|---|
@@ -112,7 +112,7 @@ Game settings, not measurements: how far the head drifts (0.3 mm sideways, 3 mm 
 
 ## Scope field of view
 
-`tests/optics.test.ts`: the field across the eyepiece is 18.7 ft at 5× and 4.92 ft at 25× at 100 yd, on four screen shapes, with the reticle at the same scale. Reference: Nightforce ATACR 5-25x56 F1, as listed by [Adorama](https://www.adorama.com/nfc553.html) and [Brownells](https://www.brownells.com/optics/scopes/rifle-scopes/atacr-5-25x56mm-f1-ffp-illuminated-rifle-scope), read through a search summary rather than the maker's own sheet. Magnifications in between are interpolated by a power law. The desktop scope still uses the original, wider field.
+`tests/optics.test.ts`: the field across the eyepiece is 18.7 ft at 5× and 4.92 ft at 25× at 100 yd, on four screen shapes, with the reticle at the same scale. Reference: Nightforce ATACR 5-25x56 F1, as listed by [Adorama](https://www.adorama.com/nfc553.html) and [Brownells](https://www.brownells.com/optics/scopes/rifle-scopes/atacr-5-25x56mm-f1-ffp-illuminated-rifle-scope), read through a search summary rather than the maker's own sheet. Magnifications in between are interpolated by a power law.
 
 ## Browser checks
 
@@ -126,7 +126,7 @@ Playwright runs isolated headless Edge profiles at 1440 × 960 and checks a comp
 - `tests/spread-browser.mjs`: hit chance follows the settings; same dial, different impacts; review parts; an old shot recomputed exactly; replay is not scored; seeds; saved settings. The older suites switch shot spread off because they check exact hits.
 - `tests/wind-browser.mjs`: wind unknown by default; the call drives the card; flags differ and move; gusts alone spread shots; a wrong call misses and the review says so; the right call hits. The older suites use steady wind because they check exact hits.
 - `tests/mobile-browser.mjs`: real touch events on four emulated phone sizes (844×390, 390×844, 667×375, 375×667): every control on screen, at least 34 px and not overlapping; and at 844×390 aim, pinch, turret tap and hold, STEADY and FIRE with two fingers, a 500 yd hit, review, reload and pausing under a held finger. **Emulated only: no real phone, iPhone browser or frame rate has been tested.** Report: `screenshots/mobile-browser-report.json`; screenshots 12–17.
-- `tests/apk-android.mjs`: the real APK on an Android 15 emulator with Android touch input: fills the screen, swipe aims, 500 yd hit, leaving pauses and keeps the session, turning keeps it, Back pauses then leaves, settings survive a restart, no internet permission. Passed four times running on 2026-12-27 and twice more with shot spread added; once with the wind added (60 frames per second); one earlier run lost a swipe, probably under Android's one-time full-screen notice. Its 60 fps is this PC's graphics card, not a phone's. Screenshots 18–19. **No real phone tested, and sound was not checked.**
+- `tests/apk-android.mjs`: the real APK on an Android 15 emulator with Android touch input: fills the screen, swipe aims, 500 yd hit, leaving pauses and keeps the session, turning keeps it, Back pauses then leaves, settings survive a restart, only the three expected permissions. Passed four times running on 2026-12-27 and twice more with shot spread added; once with the wind added (60 frames per second); one earlier run lost a swipe, probably under Android's one-time full-screen notice. Its 60 fps is this PC's graphics card, not a phone's. Screenshots 18–19. **No real phone tested, and sound was not checked.**
 - All eight browser suites passed on 2026-12-27. The phone suite opens two pages at once: run it alone. Beside another suite, Edge once crashed while loading the page; alone it passed three times running. All five desktop suites passed on 2026-12-26 against the development server in headless Edge. Run at most two at once: the equipment suite has a time-critical step that failed when four ran together.
 - Reports: `screenshots/maps-report.json`, `screenshots/browser-report.json` and `screenshots/equipment-browser-report.json`. Browser exceptions and console errors are test failures. Screenshots 01–09 capture the menu, scope, review, rifles, workbench and effects.
 - `npm run build` performs strict TypeScript checking and produces `dist/`. A bundle-size advisory is expected because the local bundle includes Three.js and WebAssembly; there are no external solver fetches.

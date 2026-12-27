@@ -52,6 +52,11 @@ try {
   await page.keyboard.press('KeyV'); await until(() => window.__steel.state().reviewed.parts); s = await state();
   assert.ok(s.reviewed.parts.wind.x > 2 && Math.abs(s.reviewed.parts.aim.x) < .1, JSON.stringify(s.reviewed.parts)); assert.match(await text('review-data'), /Wind misjudged/);
   await page.screenshot({ path: 'screenshots/25-wind-review.png' }); await page.keyboard.press('KeyV');
+  // Weather that is not wind leaves the call alone, and the review keeps quiet until the bullet lands.
+  await page.keyboard.press('Escape'); await set('temperature', 16); await page.locator('#begin').click(); await card(); assert.equal((await state()).call, 0, 'temperature keeps the wind call');
+  await page.waitForTimeout(1400); await page.keyboard.press('KeyF'); await until(() => window.__steel.state().flightCount === 1); await page.keyboard.press('KeyV');
+  assert.equal(await text('review-result'), 'IN FLIGHT'); await until(() => window.__steel.state().flightCount === 0); assert.match(await text('review-result'), /MISS/); await page.keyboard.press('KeyV');
+  await page.keyboard.press('KeyR'); await until(() => window.__steel.state().ammo === 5); // The magazine was empty.
   await page.keyboard.press('KeyB'); await until(() => window.__steel.state().call === 10 && window.__steel.state().odds !== undefined); await dial();
   assert.equal((await fire()).impact.kind, 'steel', 'the right call hits');
   // Through the scope at the far flag.

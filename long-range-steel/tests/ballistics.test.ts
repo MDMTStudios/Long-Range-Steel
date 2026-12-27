@@ -38,7 +38,7 @@ test('swept segments detect a tiny plate between samples; circles reject corners
   assert.equal(plateCrossing({...a,x:.0009,y:1.6009},{...b,x:.0009,y:1.6009},p),undefined);
   assert.equal(collide([a,b],[p],()=>0).kind,'steel');
 });
-test('terrain crossing returns the actual rendered heightfield surface',()=>{
+test('terrain crossing returns the point on the collision surface',()=>{
   const a={x:30,y:1,z:-120,t:0,velocity:700},b={...a,y:-1,z:-120.25,t:.001};const hit=collide([a,b],[]);
   assert.equal(hit.kind,'terrain');near(hit.point.y,terrainHeight(hit.point.x,hit.point.z),.00001);
 });
@@ -52,7 +52,7 @@ test('guidance and gameplay impact agree at all five plates, even with weather c
 test('flight events and impacts survive 15/30/60/144 fps and a multi-second dropped frame',async()=>{
   const p=PLATES[4],g=await engine.guidance(DEFAULT_CONDITIONS,p),path=await engine.trajectory(DEFAULT_CONDITIONS,{...sightAt(p),...g});const impact=collide(path),delay=soundDelay(impact.point,15);
   for(const dt of [1/15,1/30,1/60,1/144,10]){const flight=new Flight(path,impact,delay);let impacts=0,sounds=0;for(let t=0;t<10;t+=dt){const e=flight.advance(dt);impacts+=Number(e.impact);sounds+=Number(e.sound);}assert.equal(impacts,1);assert.equal(sounds,1);assert.equal(flight.impact,impact);}
-  near(atTime(path,g.time).x,p.x,.002);assert.ok(delay>2.6);const saved=path[200].y;const recoilCamera={pitch:.2};recoilCamera.pitch=1;assert.equal(path[200].y,saved);
+  near(atTime(path,g.time).x,p.x,.002);assert.ok(delay>2.6);
 });
 test('software reference: upstream published G1 and G7 cases at 100, 500, 1000 yd',async()=>{
   const calc=new Calculator({method:IntegrationMethod.RK4});

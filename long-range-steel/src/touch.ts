@@ -24,7 +24,8 @@ const REPEAT_DELAY = 350, REPEAT_EVERY = 70, FAST_AFTER = 1400;
 export class TouchControls {
   enabled = false;
   private fingers = new Map<number, { x: number; y: number }>();
-  private timer = 0;
+  /** One per held button: two thumbs may hold two of them. */
+  private timers = new Set<number>();
   private releaseSteady = () => {};
 
   constructor(private surface: HTMLElement, private root: HTMLElement, private actions: TouchActions, private onEnable: () => void) {
@@ -103,7 +104,9 @@ export class TouchControls {
    */
   private press(selector: string, act: (size: number) => void, repeat = false, sizes: [number, number] = [1, 1]) {
     const button = this.root.querySelector<HTMLElement>(selector)!;
-    let touchedAt = -Infinity;
+    let touchedAt = -Infinity, timer = 0;
+    const wait = (next: () => void, ms: number) => { halt(); timer = window.setTimeout(next, ms); this.timers.add(timer); };
+    const halt = () => { clearTimeout(timer); this.timers.delete(timer); };
     button.addEventListener('pointerdown', e => {
       if (e.pointerType !== 'touch') return;
       e.preventDefault();
@@ -113,12 +116,11 @@ export class TouchControls {
       if (!repeat) return;
       const again = () => {
         act(performance.now() - started > FAST_AFTER ? sizes[1] : sizes[0]);
-        this.timer = window.setTimeout(again, REPEAT_EVERY);
+        wait(again, REPEAT_EVERY);
       };
-      clearTimeout(this.timer);
-      this.timer = window.setTimeout(again, REPEAT_DELAY);
+      wait(again, REPEAT_DELAY);
     });
-    const stop = () => { if (repeat) clearTimeout(this.timer); touchedAt = performance.now(); };
+    const stop = () => { halt(); touchedAt = performance.now(); };
     for (const type of ['pointerup', 'pointercancel'] as const) button.addEventListener(type, stop);
     // The click that follows a touch has already been acted on.
     button.addEventListener('click', e => {
@@ -128,7 +130,8 @@ export class TouchControls {
 
   /** Lets go of everything, for example when the game pauses under a held finger. */
   release() {
-    clearTimeout(this.timer);
+    for (const timer of this.timers) clearTimeout(timer);
+    this.timers.clear();
     this.fingers.clear();
     if (this.enabled) this.releaseSteady();
   }

@@ -27,7 +27,7 @@ export function brandedMarks(id:ReticleId):ReticleMark[]|undefined{
       for(const side of [-1,1])tickX(side*m,span);tickY(-m,span);
       if(n%20===0){text(-m,.7,m);text(m,.7,m);text(.65,-m,m);}
     }
-    for(let n=1;n<=50;n++){const m=n/5;tickY(m,n%5===0?d.majorTick:d.smallTick);}
+    for(let n=1;n<=50;n++){const m=n/5;tickY(m,n%10===0?d.majorTick:n%5===0?d.wholeTick:d.smallTick);}
     const widths=[1,2,2,2,3,3,3,4,4,4];
     for(let y=1;y<=10;y++){
       for(let n=-widths[y-1]*5;n<=widths[y-1]*5;n++)if(n!==0)dot(n/5,y,n%5===0?d.largeDot:d.smallDot);
@@ -108,14 +108,16 @@ export function brandedMarks(id:ReticleId):ReticleMark[]|undefined{
     for(let n=1;n<10;n++)for(const side of [-1,1])line(side*(n/2+.05),0,side*((n+1)/2-.05),0);
     for(let n=-10;n<30;n++)if(n!==-1&&n!==0)line(0,n/2+.05,0,(n+1)/2-.05);
     for(let n=2;n<=10;n++)for(const side of [-1,1]){
-      const x=side*n/2;if(n%2===0)tickX(x,1);else line(x,0,x,.28);
+      // Only the first and last whole marks cross the line. The rest hang below it, half as long as on the elevation line.
+      const x=side*n/2;if(n===2||n===10)tickX(x,1);else if(n!==9)line(x,0,x,(n%2===0?d.whole:d.half)/2);
       if(n%4===0)text(x,-.75,n/2,.28);
     }
-    for(let n=-10;n<=30;n++)if(Math.abs(n)>1){const y=n/2;tickY(y,y===15?2:Math.abs(y)===1||y===-5?1:n%2===0?d.whole:d.half);if(y>0&&n%4===0)text(-1.0,y,y,.28);}
-    // 0.1 mil fine rulers occupy the outer 4–5 mil windage sectors.
-    for(const side of [-1,1])for(let n=41;n<50;n++)line(side*n/10,0,side*n/10,.1);
-    // Five 0.2 mil subdivisions in the 14–15 mil elevation sector.
-    for(let n=71;n<75;n++)line(0,n/5,.4,n/5);
+    for(let n=-10;n<=30;n++)if(Math.abs(n)>1&&n!==-9&&n!==29){const y=n/2;tickY(y,y===15?2:Math.abs(y)===1||y===-5?d.cross:n%2===0?d.whole:d.half);if(y>0&&n%4===0)text(-1.0,y,y,.28);}
+    // 0.2 mil marks (P on the sheet) in the outer 4–5 mil windage sectors, where the line is unbroken.
+    for(const side of [-1,1]){line(side*4,0,side*5,0);for(let n=21;n<25;n++)line(side*n/5,0,side*n/5,d.half/2);}
+    line(0,-5,0,-4);line(0,14,0,15);
+    // Between 14 and 15 mil: even tenths to the left, odd tenths to the right.
+    for(let n=141;n<150;n++)line(0,n/10,n%2?d.half/2:-d.half/2,n/10);
     // Offset inverted-T ruler: two mil wide and two high. Its placement follows F1 art.
     const rx=3.5,ry=3;
     line(rx-1,ry,rx+1,ry,d.rulerLine);line(rx,ry,rx,ry-2,d.rulerLine);

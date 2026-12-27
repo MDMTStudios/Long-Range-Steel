@@ -9,7 +9,7 @@ export const SUN = new THREE.Vector3(-.52, .66, .56).normalize();
 const HAZE = 0x9fb6cc;
 type Height = (x: number, z: number) => number;
 
-/** Real haze: light is lost evenly with every metre, and more light is added toward the sun. */
+/** Real haze: light is lost evenly with every metre. */
 function useRealHaze() {
   THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
     float fogFactor=1.-exp(-fogDensity*vFogDepth);
@@ -140,10 +140,15 @@ export class Alpine {
     this.meadow();
   }
 
+  /** Pictures drawn once by the graphics card. They are lost with its context and have to be drawn again. */
+  private readonly painted: (() => void)[] = [];
+  private paint(draw: () => void) { this.painted.push(draw); draw(); }
+  repaint() { for (const draw of this.painted) draw(); }
+
   private sky() {
     const material = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { sun: { value: SUN }, detail: { value: this.detail }, haze: { value: new THREE.Color(HAZE) } },
-      vertexShader: 'varying vec3 vDir;void main(){vDir=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position.z=gl_Position.w*.99999;}',
+      vertexShader: 'varying vec3 vDir;void main(){vDir=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.);gl_Position.z=gl_Position.w;}',
       fragmentShader: `varying vec3 vDir;uniform vec3 sun,haze;uniform sampler2D detail;
         void main(){
           vec3 v=normalize(vDir);float up=max(v.y,0.),s=max(dot(v,sun),0.);
@@ -167,8 +172,8 @@ export class Alpine {
     this.scene.background = null; this.scene.add(dome);
     // The sky also lights the shade.
     const light = new THREE.Scene(), copy = new THREE.Mesh(dome.geometry, material); light.add(copy); copy.frustumCulled = false;
-    const maker = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = maker.fromScene(light, .02, .1, 10).texture; this.scene.environmentIntensity = .85; maker.dispose();
+    this.scene.environmentIntensity = .85;
+    this.paint(() => { const maker = new THREE.PMREMGenerator(this.renderer); this.scene.environment = maker.fromScene(light, .02, .1, 10).texture; maker.dispose(); });
   }
 
   private land() {
@@ -179,7 +184,7 @@ export class Alpine {
     const inside = (g: Grid | undefined, x: number, d: number, margin: number) => !!g && x > g.x0 + margin && d > g.d0 + margin && x < g.x0 + (g.nx - 1) * g.step - margin && d < g.d0 + (g.nd - 1) * g.step - margin;
     grids.forEach((g, level) => {
       const inner = grids[level - 1], tile = level ? 60 : 50;
-      const height = (i: number, j: number) => g.h[Math.min(g.nd - 1, Math.max(0, j)) * g.nx + Math.min(g.nx - 1, Math.max(0, i))];
+      const height = (i: number, j: number) => i >= 0 && j >= 0 && i < g.nx && j < g.nd ? g.h[j * g.nx + i] : far(g.x0 + i * g.step, g.d0 + j * g.step); // Slopes at the edge need the ground beyond it.
       // Hills between a place and the sun, with a soft edge. The fine grid works it out at every other point.
       const known = new Float32Array(g.h.length).fill(-1), every = level ? 1 : 2;
       const march = (i: number, j: number) => {
@@ -230,7 +235,7 @@ export class Alpine {
     for (const p of places) { const k = `${Math.floor(p.matrix.elements[12] / cell)},${Math.floor(p.matrix.elements[14] / cell)}`; groups.get(k)?.push(p) ?? groups.set(k, [p]); }
     for (const group of groups.values()) {
       const mesh = new THREE.InstancedMesh(geometry, material, group.length);
-      group.forEach((p, i) => { mesh.setMatrixAt(i, p.matrix); mesh.setColorAt(i, p.colour.multiplyScalar(this.light(p.matrix.elements[12], p.matrix.elements[14]))); });
+      group.forEach((p, i) => { mesh.setMatrixAt(i, p.matrix); mesh.setColorAt(i, p.colour.clone().multiplyScalar(this.light(p.matrix.elements[12], p.matrix.elements[14]))); });
       mesh.castShadow = shadow; mesh.receiveShadow = true; mesh.computeBoundingSphere(); this.scene.add(mesh);
       this.chunks.push({ mesh, centre: mesh.boundingSphere!.center.clone(), size, least, most });
     }
@@ -271,8 +276,10 @@ export class Alpine {
     const target = new THREE.WebGLRenderTarget(256, 512, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, samples: 4 }), stage = new THREE.Scene();
     stage.add(new THREE.Mesh(tree, new THREE.MeshBasicMaterial({ map, alphaTest: .35, vertexColors: true, side: THREE.DoubleSide, color: new THREE.Color(2.4, 2.4, 2.4), toneMapped: false })));
     const camera = new THREE.OrthographicCamera(-.26, .26, 1, 0, 0, 4); camera.position.z = 2;
+    this.paint(() => {
     const clear = this.renderer.getClearColor(new THREE.Color()), alpha = this.renderer.getClearAlpha();
     this.renderer.setClearColor(0x2a3518, 0); this.renderer.setRenderTarget(target); this.renderer.clear(); this.renderer.render(stage, camera); this.renderer.setRenderTarget(null); this.renderer.setClearColor(clear, alpha);
+    });
     return target.texture;
   }
 

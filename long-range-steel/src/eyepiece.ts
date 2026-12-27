@@ -2,9 +2,9 @@
 import * as THREE from 'three';
 import { CENTRED, EYE_PUPIL_MM, OBJECTIVE_MM, apparentHalfField, exitPupil, lit, type EyePosition } from './optics';
 
-const vertex = 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}';
+const vertex = 'void main(){gl_Position=vec4(position.xy,0.,1.);}';
 const fragment = `
-varying vec2 vUv;uniform sampler2D picture,depths;uniform vec2 size;uniform float radius,near,far,focus,lens,pixels,exitR,pupilR,spread,gain;uniform vec2 eye;
+uniform sampler2D picture,depths;uniform vec2 size,part,origin;uniform float radius,near,far,focus,lens,pixels,exitR,pupilR,spread,gain;uniform vec2 eye;
 float metres(float d){return near*far/(far-(far-near)*d);}
 // The same circle overlap as lit() in optics.ts.
 float shared(float a,float b,float d){
@@ -13,15 +13,15 @@ float shared(float a,float b,float d){
   return a*a*(p-sin(2.*p)*.5)+b*b*(q-sin(2.*q)*.5);
 }
 void main(){
-  vec2 field=(vUv-.5)*size/radius;
+  vec2 field=(gl_FragCoord.xy-.5*size)/radius,at=(gl_FragCoord.xy-origin)/part;
   if(dot(field,field)>1.02)discard;
   float light=shared(exitR,pupilR,length(field*spread-eye))/(PI*pupilR*pupilR);
   // Radius of the blur of a point at this distance, in pixels.
-  float r=min(.5*lens*abs(1./metres(texture2D(depths,vUv).x)-1./focus)*pixels,14.);
-  vec3 c=texture2D(picture,vUv).rgb;
+  float r=min(.5*lens*abs(1./metres(texture2D(depths,at).x)-1./focus)*pixels,14.);
+  vec3 c=texture2D(picture,at).rgb;
   if(r>.6){
     float turn=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))*6.2832;
-    for(int i=0;i<TAPS;i++){float k=sqrt((float(i)+.5)/float(TAPS))*r,a=float(i)*2.39996+turn;c+=texture2D(picture,vUv+vec2(cos(a),sin(a))*k/size).rgb;}
+    for(int i=0;i<TAPS;i++){float k=sqrt((float(i)+.5)/float(TAPS))*r,a=float(i)*2.39996+turn;c+=texture2D(picture,at+vec2(cos(a),sin(a))*k/part).rgb;}
     c/=float(TAPS)+1.;
   }
   gl_FragColor=vec4(c*light*gain,1.);
@@ -37,23 +37,29 @@ export class Eyepiece {
   constructor(low: boolean) {
     this.material = new THREE.ShaderMaterial({
       vertexShader: vertex, fragmentShader: fragment, defines: { PI: '3.14159265', TAPS: low ? 12 : 24 }, depthTest: false, depthWrite: false,
-      uniforms: { ...Object.fromEntries(['picture', 'depths', 'radius', 'near', 'far', 'focus', 'lens', 'pixels', 'exitR', 'pupilR', 'spread', 'gain'].map(k => [k, { value: null as unknown }])), size: { value: new THREE.Vector2() }, eye: { value: new THREE.Vector2() } },
+      uniforms: { ...Object.fromEntries(['picture', 'depths', 'radius', 'near', 'far', 'focus', 'lens', 'pixels', 'exitR', 'pupilR', 'spread', 'gain'].map(k => [k, { value: null as unknown }])), size: { value: new THREE.Vector2() }, part: { value: new THREE.Vector2() }, origin: { value: new THREE.Vector2() }, eye: { value: new THREE.Vector2() } },
     });
     const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material);
     quad.frustumCulled = false; this.scene.add(quad);
   }
   get bytes() { const t = this.target; return t ? t.width * t.height * (8 + 4) * (1 + t.samples) : 0; }
   /** @param radius eyepiece radius in CSS pixels */
-  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, radius: number, zoom: number, eye: EyePosition, focus: number): void {
+  render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, radius: number, zoom: number, eye: EyePosition, focus: number, compileOnly = false): void {
     const size = renderer.getDrawingBufferSize(new THREE.Vector2()), ratio = renderer.getPixelRatio(), u = this.material.uniforms;
-    if (!this.target || this.target.width !== size.x || this.target.height !== size.y) {
+    // Only a square around the round picture is drawn, with room for the blur at its rim.
+    const side = 2 * (Math.ceil(radius * ratio) + 16), w = Math.min(size.x, side), h = Math.min(size.y, side), x = Math.floor((size.x - w) / 2), y = Math.floor((size.y - h) / 2);
+    if (!this.target || this.target.width !== w || this.target.height !== h) {
       this.target?.dispose(); this.target?.depthTexture?.dispose();
-      this.target = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(size.x, size.y, THREE.UnsignedIntType) });
+      // Without half-float support the picture loses some range in the highlights, which beats a black scope.
+      const type = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float') ? THREE.HalfFloatType : THREE.UnsignedByteType;
+      this.target = new THREE.WebGLRenderTarget(w, h, { type, samples: 4, depthTexture: new THREE.DepthTexture(w, h, THREE.UnsignedIntType) });
     }
-    // Only the round picture is drawn.
-    const r = Math.ceil(radius * ratio) + 2, x = Math.floor(size.x / 2) - r, y = Math.floor(size.y / 2) - r;
-    this.target.scissorTest = true; this.target.scissor.set(Math.max(0, x), Math.max(0, y), 2 * r, 2 * r);
-    renderer.setRenderTarget(this.target); renderer.render(scene, camera); renderer.setRenderTarget(null);
+    u.part.value.set(w, h); u.origin.value.set(x, y);
+    camera.setViewOffset(size.x, size.y, x, size.y - h - y, w, h);
+    renderer.setRenderTarget(this.target);
+    // The first time, let the graphics card prepare for this kind of picture; `prepare` calls this while loading.
+    if (compileOnly) { renderer.compile(scene, camera); renderer.setRenderTarget(null); camera.clearViewOffset(); renderer.compile(this.scene, this.camera); return; }
+    renderer.render(scene, camera); renderer.setRenderTarget(null); camera.clearViewOffset();
     u.picture.value = this.target.texture; u.depths.value = this.target.depthTexture; u.size.value.copy(size); u.radius.value = radius * ratio;
     u.near.value = camera.near; u.far.value = camera.far; u.focus.value = focus; u.lens.value = Math.min(OBJECTIVE_MM, EYE_PUPIL_MM * zoom) / 1000;
     u.pixels.value = size.y / 2 / Math.tan(camera.fov * Math.PI / 360); u.exitR.value = exitPupil(zoom) / 2; u.pupilR.value = EYE_PUPIL_MM / 2;

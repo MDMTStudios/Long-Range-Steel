@@ -1,4 +1,4 @@
-// Builds the APK and publishes it as a release of the private GitHub repository. Installed apps then update themselves.
+// Builds the APK and publishes it as a release of the public GitHub repository. Installed apps then update themselves.
 // Usage: node android/release.mjs "What changed"
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -15,7 +15,7 @@ const notes = process.argv[2]; if (!notes) stop('Say what changed: node android/
 if (get('git', 'status', '--porcelain')) stop('Commit first: a release must match a commit.');
 const commit = get('git', 'rev-parse', 'HEAD'); get('git', 'fetch', 'origin');
 if (get('git', 'rev-parse', '@{u}') !== commit) stop('Push first.');
-if (get('gh', 'repo', 'view', repo, '--json', 'visibility', '-q', '.visibility') !== 'PRIVATE') stop('The repository is not private.');
+if (get('gh', 'repo', 'view', repo, '--json', 'visibility', '-q', '.visibility') !== 'PUBLIC') stop('The repository is not public, so phones could not download the update.');
 
 const version = get(process.execPath, join(here, 'build.mjs')).match(/version (1\.0\.\d+)/)[1], tag = 'v' + version; // One release an hour at most: the version is the hour.
 get('gh', 'release', 'create', tag, join(project, name), '-R', repo, '--target', commit, '--title', 'Long Range ' + version, '--notes', notes, '--latest');

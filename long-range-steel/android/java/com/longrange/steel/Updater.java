@@ -28,9 +28,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Updates the app from the newest release of its private GitHub repository.
- * The player enters a read-only key once. It stays in this app's private storage, out of backups,
- * goes only to GitHub, and is never given back to the page. Android itself refuses an update signed with another key.
+ * Updates the app from the newest release of its public GitHub repository. Nothing about the player or the phone is sent.
+ * Android itself refuses an update signed with another key.
  */
 public class Updater {
   private static final String APK = "LongRangeSteel.apk";
@@ -39,15 +38,17 @@ public class Updater {
 
   private final MainActivity app;
   private final Handler main = new Handler(Looper.getMainLooper());
-  private final File keyFile, apk;
+  private final File apk;
   private String message = "";
   private boolean working, busy, visible;
   private long checked, ready;
+  /** The version last installed by itself; if that failed, only the player's tap tries it again. */
+  private long tried;
   private Intent question;
 
   Updater(MainActivity app) {
     this.app = app;
-    keyFile = new File(app.getNoBackupFilesDir(), "update-key");
+    new File(app.getNoBackupFilesDir(), "update-key").delete(); // Versions before the repository was public kept a key here.
     apk = new File(app.getNoBackupFilesDir(), APK);
     ready = versionOf(apk);
     if (ready <= installed()) { apk.delete(); ready = 0; }
@@ -57,20 +58,12 @@ public class Updater {
   // Called by the page.
   @JavascriptInterface public synchronized String state() {
     try {
-      return new JSONObject().put("version", name(installed())).put("hasKey", keyFile.exists()).put("working", working)
+      return new JSONObject().put("version", name(installed())).put("working", working)
           .put("ready", ready > 0 ? name(ready) : "").put("message", message).toString();
     } catch (JSONException impossible) { return "{}"; }
   }
-  @JavascriptInterface public void setKey(String key) {
-    try {
-      if (key.trim().isEmpty()) { keyFile.delete(); say("Key removed."); return; }
-      if (!key.trim().matches("[A-Za-z0-9_]{10,255}")) { say("That does not look like a GitHub key."); return; }
-      try (OutputStream out = new FileOutputStream(keyFile)) { out.write(key.trim().getBytes(StandardCharsets.UTF_8)); }
-      check();
-    } catch (IOException e) { say("Could not save the key."); }
-  }
   @JavascriptInterface public void check() {
-    synchronized (this) { if (working || !keyFile.exists()) return; working = true; }
+    synchronized (this) { if (working) return; working = true; }
     say("Checking…");
     new Thread(this::work, "update").start();
   }
@@ -80,7 +73,8 @@ public class Updater {
     if (!app.getPackageManager().canRequestPackageInstalls()) {
       say("Allow Long Range to install apps, then come back and tap INSTALL.");
       app.startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + app.getPackageName())));
-    } else commit();
+    } else if (working) say("Still checking. Try again in a moment.");
+    else commit();
   }); }
 
   // Called by the activity.
@@ -92,7 +86,7 @@ public class Updater {
   /** Out of sight is the moment an update disturbs nobody. */
   void hidden() {
     visible = false;
-    if (Build.VERSION.SDK_INT >= 31 && ready > 0 && !busy && !working && app.getPackageManager().canRequestPackageInstalls()) commit();
+    if (Build.VERSION.SDK_INT >= 31 && ready > 0 && ready != tried && !busy && !working && app.getPackageManager().canRequestPackageInstalls()) { tried = ready; commit(); }
   }
 
   private void work() {
@@ -108,10 +102,8 @@ public class Updater {
   private static class Refused extends IOException { Refused(String m) { super(m); } }
 
   private String download() throws Exception {
-    String key;
-    try (InputStream in = new FileInputStream(keyFile)) { key = new String(readAll(in), StandardCharsets.UTF_8); }
     JSONObject release;
-    try (InputStream in = open(app.getString(R.string.releases) + "/latest", key, "application/vnd.github+json")) { release = new JSONObject(new String(readAll(in), StandardCharsets.UTF_8)); }
+    try (InputStream in = open(app.getString(R.string.releases) + "/latest", "application/vnd.github+json")) { release = new JSONObject(new String(readAll(in), StandardCharsets.UTF_8)); }
     String tag = release.getString("tag_name");
     long version = Long.parseLong(tag.substring(tag.lastIndexOf('.') + 1));
     if (version <= installed()) return "Up to date.";
@@ -123,7 +115,7 @@ public class Updater {
       say("Downloading " + name(version) + "…");
       File part = new File(apk.getPath() + ".part");
       MessageDigest sha = MessageDigest.getInstance("SHA-256");
-      try (InputStream in = open(asset.getString("url"), key, "application/octet-stream"); OutputStream out = new FileOutputStream(part)) {
+      try (InputStream in = open(asset.getString("url"), "application/octet-stream"); OutputStream out = new FileOutputStream(part)) {
         byte[] buffer = new byte[65536];
         for (int n; (n = in.read(buffer)) > 0; ) { sha.update(buffer, 0, n); out.write(buffer, 0, n); }
       }
@@ -136,26 +128,32 @@ public class Updater {
     return "The newest release has no app file.";
   }
 
-  /** GitHub sends the file from another address: the key is not passed on to it. */
-  private static InputStream open(String address, String key, String accept) throws IOException {
+  /** GitHub sends the file from another address. */
+  private static InputStream open(String address, String accept) throws IOException {
     for (int hop = 0; hop < 5; hop++) {
       HttpURLConnection c = (HttpURLConnection) new URL(address).openConnection();
       c.setInstanceFollowRedirects(false);
       c.setConnectTimeout(15000); c.setReadTimeout(30000);
       c.setRequestProperty("User-Agent", "long-range-steel");
       c.setRequestProperty("Accept", accept);
-      if (key != null) c.setRequestProperty("Authorization", "Bearer " + key);
       int code = c.getResponseCode();
       if (code == 200) return c.getInputStream();
-      if (code == 401) throw new Refused("GitHub did not accept the key. It may have expired.");
-      if (code == 403 || code == 404) throw new Refused("The key cannot read the Long Range repository, or it has no release.");
-      if (code / 100 != 3) throw new IOException("HTTP " + code);
-      address = new URL(new URL(address), c.getHeaderField("Location")).toString(); key = null;
+      String next = c.getHeaderField("Location"); c.disconnect();
+      if (code == 403 || code == 429) throw new Refused("GitHub is busy. Try again later.");
+      if (code == 404) throw new Refused("No release was found on GitHub.");
+      if (code / 100 != 3 || next == null) throw new IOException("HTTP " + code);
+      address = new URL(new URL(address), next).toString();
     }
     throw new IOException("Too many redirects");
   }
 
+  /** Copying the app to Android's installer takes a moment, so it does not hold up the screen. */
   private void commit() {
+    synchronized (this) { if (working) return; working = true; }
+    say("Installing…");
+    new Thread(() -> { try { hand(); } finally { synchronized (this) { working = false; } main.post(app::updateChanged); } }, "install").start();
+  }
+  private void hand() {
     try {
       PackageInstaller installer = app.getPackageManager().getPackageInstaller();
       PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
@@ -171,7 +169,6 @@ public class Updater {
         Intent answer = new Intent(app, Answer.class);
         session.commit(PendingIntent.getBroadcast(app, id, answer, PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0)).getIntentSender());
       }
-      say("Installing…");
     } catch (IOException | RuntimeException e) { say("Android did not start the update."); }
   }
 

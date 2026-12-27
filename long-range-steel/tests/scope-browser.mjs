@@ -81,6 +81,12 @@ try{
   await page.evaluate(()=>document.body.classList.remove('probe','no-reticle'));
   await aimAt(4,1100,{x:1.2,y:.5,back:14});await settle();await page.screenshot({path:'screenshots/27-scope-shadow.png'});await page.evaluate(()=>window.__steel.setEye());
   await aimAt(4,1100);await page.screenshot({path:'screenshots/28-scope-1100.png'});await page.keyboard.press('Space');await settle();await page.screenshot({path:'screenshots/29-granite-pass.png'});
+  // A phone may take the graphics card away and give it back: the picture must be the same afterwards.
+  const picture=async()=>page.evaluate(async png=>{const i=new Image();i.src='data:image/png;base64,'+png;await i.decode();const c=document.createElement('canvas');c.width=96;c.height=64;const x=c.getContext('2d');x.drawImage(i,0,0,96,64);return [...x.getImageData(0,0,96,64).data];},(await page.screenshot()).toString('base64'));
+  const whole=await picture();
+  await page.evaluate(()=>new Promise(r=>{const w=document.querySelector('#world'),x=w.getContext('webgl2').getExtension('WEBGL_lose_context');w.addEventListener('webglcontextrestored',()=>setTimeout(r,500));x.loseContext();setTimeout(()=>x.restoreContext(),300);}));
+  await settle();const back=await picture();report.contextLossDifference=+(whole.reduce((s,v,i)=>s+Math.abs(v-back[i]),0)/whole.length).toFixed(2);
+  await page.screenshot({path:'screenshots/30-after-context-loss.png'});assert.ok(report.contextLossDifference<3,'picture after losing the graphics context: '+report.contextLossDifference);
   // Speed and memory.
   await page.locator('body').press('KeyH');const fps=async()=>page.evaluate(()=>new Promise(r=>{let n=0;const t=performance.now(),f=()=>{n++;const d=performance.now()-t;d>2500?r(n*1000/d):requestAnimationFrame(f);};f();}));
   report.graphics=await page.evaluate(()=>{const g=document.createElement('canvas').getContext('webgl2',{powerPreference:'high-performance'}),e=g.getExtension('WEBGL_debug_renderer_info');return g.getParameter(e.UNMASKED_RENDERER_WEBGL);});

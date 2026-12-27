@@ -29,7 +29,7 @@ public class MainActivity extends Activity {
 
   // Back closes the equipment window, then pauses, then leaves the game.
   private static final String BACK =
-      "(()=>{const d=document.querySelector('dialog[open]');if(d){d.close();return true;}"
+      "(()=>{const d=document.querySelector('dialog[open]');if(d){if(d.dispatchEvent(new Event('cancel',{cancelable:true})))d.close();return true;}"
       + "if(!document.querySelector('#menu.hidden'))return false;"
       + "document.body.dispatchEvent(new KeyboardEvent('keydown',{code:'Escape',bubbles:true}));return true;})()";
 
@@ -100,7 +100,8 @@ public class MainActivity extends Activity {
       case "wasm": return "application/wasm";
       case "json": case "webmanifest": return "application/json";
       case "txt": return "text/plain";
-      default: return "text/html";
+      case "html": case "": return "text/html";
+      default: return "application/octet-stream";
     }
   }
 
