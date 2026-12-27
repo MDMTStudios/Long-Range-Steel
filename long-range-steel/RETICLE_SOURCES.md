@@ -31,4 +31,4 @@ Floating center cross spans 1.0 mil. Model-table main line B is 0.036 mil and po
 - [Nightforce MIL-XT, REV 0923](https://www.nightforceoptics.com/content/files/products/0923_NF_MILXT_Reticle-Sheet.pdf): existing ATACR 5–25 line-width selection, 0.05 mil center, 0.2 mil hash intervals, 0.05 / 0.10 mil tree dots.
 - Classic Mil-Dot and Fine Mil Cross remain generic game designs.
 
-The workbench shows the selected brand, edition, dimension summary and reference link. The makers' sheets themselves are not distributed with the game; use the links above. The owners retain their respective names and reticle designs.
+The workbench shows the selected brand, edition, dimension summary and reference link. The sheets in `references/reticles/` are the makers' own, kept to check the drawings against, and are not part of the game or the app. Copyright stays with their makers. The owners retain their respective names and reticle designs.

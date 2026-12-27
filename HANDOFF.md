@@ -15,7 +15,7 @@ Updated 2026-12-27 by Claude Opus 5.6. Read this first, then `ASSESSMENT AND ROA
 - **Never tried on a real phone.** Frame rate, feel and sound are unknown.
 - Added 2026-12-26: spin drift, aerodynamic jump, Earth rotation, BC by speed, powder temperature and cant, in `src\effects.ts` and `src\ballistics.ts`. The first four are on by default, with switches in the menu under Ballistic effects. Details and references: `long-range-steel\VERIFICATION.md`.
 - Fixed: guidance failed on angled lanes in strong wind.
-- **Git (2026-12-27):** private repository `MDMTStudios/Long-Range-Steel`; git data is in `.local~\git` so that it does not sync. **Daniel asked on 2026-12-27 to make it public.** `release\release.mjs` copies only the public files to the public repository (`--check` lists them and sends nothing). Before the first run: the LGPL text for `bclibc` in `THIRD_PARTY_LICENSES.md`, and Daniel's answer on keeping the old history private. Never put a key in the code.
+- **Git (2026-12-27):** repository `MDMTStudios/Long-Range-Steel`; git data is in `.local~\git` so that it does not sync. **Public since 2026-12-27, whole history included, by Daniel's decision**: anything committed can be read by anyone, so nothing private may be committed. Release with `node release/release.mjs "What changed"` after commit and push; installed apps update themselves without a key. Never put a key in the code.
 - The untouched original is `C:\Users\danie\Desktop\Cloud\Codex\long-range-steel`; compare against it to see every change.
 
 ## Where things are
@@ -56,7 +56,7 @@ Browser suites need the dev server, `BROWSER_CHANNEL=msedge`, and `TEST_URL` if 
 3. Make the source readable without changing behaviour. It touches every line, so do it in its own commit.
 4. Next: roadmap stage 5, or stage 1's leftovers (cant control, transonic drag curves). Whether wind reading is too hard or too easy needs Daniel's play; **Changes and gusts** adjusts it.
 5. Real bullet lengths and real dope. Current lengths are estimates.
-6. LGPL notice for `bclibc` before the APK is given to anyone else or anything is published.
+6. Done: LGPL notice for `bclibc`.
 7. A row for `LANES.md`, proposed to Daniel, not added:
 
    | Seat | Works in | Only this seat writes | Its task list |

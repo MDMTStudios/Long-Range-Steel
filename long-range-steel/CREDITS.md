@@ -2,7 +2,7 @@
 
 - **Three.js 0.187.0:** MIT; https://github.com/mrdoob/three.js. Runtime license is reproduced in THIRD_PARTY_LICENSES.md.
 - **js-ballistics 3.2.1:** ISC, copyright o-murphy; https://github.com/o-murphy/js-ballistics. Published package contains its WebAssembly engine, TypeScript declarations and no declared runtime dependencies. Runtime license is reproduced in THIRD_PARTY_LICENSES.md.
-- **bclibc 2.2.1**, the engine compiled into js-ballistics: https://github.com/ballistics-lab/bclibc. Its repository carries the **GNU LGPL v3**, although js-ballistics itself is ISC. That notice is not yet reproduced in THIRD_PARTY_LICENSES.md; settle it before anything is published.
+- **bclibc 2.2.1**, the engine compiled into js-ballistics: https://github.com/ballistics-lab/bclibc. Its repository carries the **GNU LGPL v3**, although js-ballistics itself is ISC. Used unchanged; the notice and licence texts are in THIRD_PARTY_LICENSES.md.
 - **Vite 8.4.4**, TypeScript 7.1.2, tsx 4.23.16 and Playwright 1.66.1 are development/build/test dependencies. Exact versions and transitive packages are pinned in package-lock.json; their bundled licenses remain in node_modules after `npm ci`.
 - Terrain, geometry, rifle configurations, textures, UI and procedural Web Audio effects are authored for this project. No downloaded music, sound samples, commercial weapon models, paid services or external fonts are bundled.
 
