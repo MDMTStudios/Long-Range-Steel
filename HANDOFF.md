@@ -5,7 +5,8 @@ Updated 2026-12-27 by Claude Opus 5.6. Read this first, then `ASSESSMENT AND ROA
 ## State
 
 - **Decided by Daniel 2026-12-27: stay on the web, and support phones.** Unity is off the table.
-- The game runs on desktop and, in an emulated phone browser, by touch. 67 numerical tests, the build and nine browser suites pass.
+- The game runs on desktop and, in an emulated phone browser, by touch. 77 numerical tests, the build, nine browser suites and two Android tests pass.
+- **Two line-by-line reviews and custom rifles are done (2026-12-27).** `src\drag.ts` reads a bullet's own drag curve; the workbench has the rifle *My own rifle*. The wind call now includes its head or tail part (`windConditions`), without which far plates to the side were missed. The app needs no key to update.
 - **Stage 4 is done (2026-12-27):** `src\optics.ts` (eye box, parallax, turns, zero stop; no rendering), `src\eyepiece.ts` (draws blur and shadow), Granite Pass in `src\alpine-ground.ts` (shape, shared with the bullet) and `src\alpine.ts` (look), `src\noise.ts`. All generated, no downloads. The other ranges keep the old scenery in `src\scene.ts` until stage 7. `tests\scope-browser.mjs` measures the picture.
 - **Stage 3 is done (2026-12-27):** `src\wind.ts` (one seeded wind field for bullet, flags and meter), wind call and three wind modes in `src\main.ts`, flags in `src\scene.ts`. **The default wind is now unknown**; tests that need exact hits choose `steady`.
 - **Stage 2 is done (2026-12-27):** `src\dispersion.ts` (seeded spread, wobble, hit chance), `src\shots.ts` (shot records, replay, breakdown of a miss). `?seed=5` in the address fixes the session's seed.
@@ -14,7 +15,7 @@ Updated 2026-12-27 by Claude Opus 5.6. Read this first, then `ASSESSMENT AND ROA
 - **Never tried on a real phone.** Frame rate, feel and sound are unknown.
 - Added 2026-12-26: spin drift, aerodynamic jump, Earth rotation, BC by speed, powder temperature and cant, in `src\effects.ts` and `src\ballistics.ts`. The first four are on by default, with switches in the menu under Ballistic effects. Details and references: `long-range-steel\VERIFICATION.md`.
 - Fixed: guidance failed on angled lanes in strong wind.
-- **Git (2026-12-27):** private repository `MDMTStudios/Long-Range-Steel`; git data is in `.local~\git` so that it does not sync. **It must stay private** until the LGPL notice is settled. Release with `node android/release.mjs "What changed"`; installed apps update themselves (`android\java\...\Updater.java`) with a read-only key Daniel enters in the app. Never put a key in the code.
+- **Git (2026-12-27):** private repository `MDMTStudios/Long-Range-Steel`; git data is in `.local~\git` so that it does not sync. **Daniel asked on 2026-12-27 to make it public.** `release\release.mjs` copies only the public files to the public repository (`--check` lists them and sends nothing). Before the first run: the LGPL text for `bclibc` in `THIRD_PARTY_LICENSES.md`, and Daniel's answer on keeping the old history private. Never put a key in the code.
 - The untouched original is `C:\Users\danie\Desktop\Cloud\Codex\long-range-steel`; compare against it to see every change.
 
 ## Where things are
@@ -49,7 +50,7 @@ Browser suites need the dev server, `BROWSER_CHANNEL=msedge`, and `TEST_URL` if 
 
 ## Open
 
-1. **Daniel:** a try of the APK on his own phone, and a read-only GitHub key for its updates (README, Android app).
+1. **Daniel:** a try of the APK on his own phone: speed (menu, Show speed), heat, feel and sound.
 2. **Daniel:** not done, because auto mode blocked it on 2026-12-26:
    - correcting the `npm ci` lines in `CLAUDE.md` and `Start-game.cmd`, pointing `npm run build` and `preview` at `.local~\dist`, and a `Setup.cmd` that does the reinstall steps above
 3. Make the source readable without changing behaviour. It touches every line, so do it in its own commit.
