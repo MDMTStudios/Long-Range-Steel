@@ -6,6 +6,6 @@ A realistic long-range rifle range for the browser and Android: real ballistics,
 - **Computer:** see [long-range-steel/README.md](long-range-steel/README.md).
 - **How the numbers were checked:** [long-range-steel/VERIFICATION.md](long-range-steel/VERIFICATION.md).
 
-A game about steel plates and paper on a shooting range. Rifles are fictional. Not validated by live fire; do not use it for real shooting.
+Training is steel plates on a shooting range. The campaign, *Ferry Nine*, is a story set in a fictional city, and its targets are people; its first mission is in the Android app. Rifles are fictional. Not validated by live fire; do not use it for real shooting.
 
 No licence is granted for the game's own code and pictures. Libraries keep their own licences: [THIRD_PARTY_LICENSES.md](long-range-steel/THIRD_PARTY_LICENSES.md).

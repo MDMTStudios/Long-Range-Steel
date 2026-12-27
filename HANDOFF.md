@@ -85,4 +85,4 @@ Browser suites need the dev server, `BROWSER_CHANNEL=msedge`, and `TEST_URL` if 
 - **Built, committed locally, not pushed, not released:** mission 1 *Dead Air* (`src/mission/ride.ts` rules, `shot.ts` bullet from the moving cabin, `play.ts` scene and controls), the Campaign screen, phone turrets drawn from behind and dialled by dragging (`src/knob.ts`), parallax in steps of 100 yards. See `CAMPAIGN PLAN.md`, `long-range-steel\README.md` and `VERIFICATION.md`.
 - **Checked:** 83 numerical tests, type check, production build, and all eleven browser suites in Edge. Not checked: anything on a real phone; the Android app was not rebuilt.
 - **Open with Daniel:** may the campaign's files be published (the app on his phone cannot have the mission otherwise); a real recording of a bullet on steel for the plate sound (none found with a usable licence that is clearly a rifle on a hanging plate: he records one, or approves a stopgap download from Freesound, candidates 43379 CC BY 3.0 and 372185 CC0).
-
+- **2026-12-27, Daniel: "Publish with campaign".** Releases are built with `LRS_CAMPAIGN=1`, so the app carries the campaign's files; they are still not in the repository.
