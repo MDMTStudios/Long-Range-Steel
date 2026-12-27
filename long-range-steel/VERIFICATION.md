@@ -2,7 +2,7 @@
 
 ## Automated numerical checks
 
-`npm test`: every test passes and none is skipped (77 on 2026-12-27). The version received from Codex had 26, not the 20 stated here before.
+`npm test`: every test passes and none is skipped (77 on 2026-12-27). The first version had 26.
 
 Coverage includes unit conversions, solver/world axes, exact target ranges, zero and sight height, wind signs and head/tailwind velocity effects, positive-up/right turret direction, 0.1 mil click size, FFP angular projection, small circular-plate segment intersections, and intersections with the rendered terrain heightfield.
 
@@ -18,7 +18,7 @@ The mountain range ends at exactly 2,500 yards, with 12 plates. The default cart
 
 ## Ballistic effects (added 2026-12-26)
 
-Tests: `tests/effects.test.ts`. With every effect off, trajectories were compared with Codex's original adapter for all three presets and two aims in a 20 mph wind: every number identical.
+Tests: `tests/effects.test.ts`. With every effect off, trajectories were compared with the original adapter for all three presets and two aims in a 20 mph wind: every number identical.
 
 | Check | Reference | Tolerance |
 |---|---|---|
@@ -41,7 +41,7 @@ Effect on the .308 preset's dial, 10 mph left-to-right, latitude 40, firing east
 - No BC below Mach 1.75 was found at Hornady. Transonic and subsonic drag is still G7-shaped.
 - No powder rate is supplied for any cartridge: the default is 0.
 
-**Bug fixed:** guidance computed the path only 2 m past the target, so a bullet drifting right on an angled lane never reached the plate's plane. In a 20 mph left-to-right wind Codex's version had no solution for 13 target and cartridge combinations. A test now covers the nearest and farthest plates of every range in 20 mph from both sides.
+**Bug fixed:** guidance computed the path only 2 m past the target, so a bullet drifting right on an angled lane never reached the plate's plane. In a 20 mph left-to-right wind the original version had no solution for 13 target and cartridge combinations. A test now covers the nearest and farthest plates of every range in 20 mph from both sides.
 
 **Known package limit:** `js-ballistics` 3.2.1 hung (over 100 s, stopped by hand) when given its `Vacuum` atmosphere. The game never uses it.
 

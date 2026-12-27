@@ -4,8 +4,6 @@ A shooting range for desktop and phone browsers, built with TypeScript, Three.js
 
 ## Run
 
-**On Daniel's machine the dependencies are already installed; skip `npm ci`.** This folder is synced by Nextcloud and `npm ci` here would replace the `node_modules` link with thousands of synced files. See "Where things are" in `..\HANDOFF.md`.
-
 Install Node.js 22.12+ (tested with 24.24). Open a terminal in this folder:
 
 ```sh
@@ -77,11 +75,10 @@ node tests/apk-android.mjs    # plays the installed APK on a running emulator (A
 **Updates:** releases are in the repository `MDMTStudios/Long-Range-Steel`. No key or account is needed. The app looks for a new release when it opens (at most every six hours), downloads it, checks it, and installs it when you leave the game with no shots in the session, or when you tap INSTALL NOW. Android asks once for permission to install; before Android 12 it asks every time.
 
 ```sh
-node android/release.mjs "What changed"   # after commit and push: builds, publishes and checks a release
 node tests/apk-update.mjs                 # a real self-update on a running emulator, against a stand-in for GitHub
 ```
 
-`MainActivity.java` shows the web build in Android's WebView; `Updater.java` is the updater. Updates install over the old version only if signed with the same key, in `..\.local~\signing\`.
+`MainActivity.java` shows the web build in Android's WebView; `Updater.java` is the updater. Updates install over the old version only if signed with the same key. That key is not in the repository; `android/build.mjs` makes a new one if it finds none.
 
 ## Equipment
 
@@ -146,7 +143,5 @@ npm run test:browser
 node tests/equipment-browser.mjs
 node tests/maps-browser.mjs
 ```
-
-The game is now maintained in `C:\Users\danie\Desktop\Cloud\Long Range\long-range-steel`.
 
 The optional `?test=1` URL enables an integration-test bridge. Normal play exposes no aim-setting helper. Tests use isolated browser profiles and do not change your browser preferences.
