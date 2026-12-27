@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "hitChanceAt1000Yards": 0.998854820054111,
+  "checks": [
+    "hit chance follows the settings",
+    "shots differ",
+    "parts of a miss add up",
+    "old shot recomputed exactly",
+    "replay not scored",
+    "seed",
+    "saved"
+  ],
+  "errors": []
+}

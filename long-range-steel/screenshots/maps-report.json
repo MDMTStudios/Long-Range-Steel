@@ -1,0 +1,33 @@
+{
+  "passed": true,
+  "checked": [
+    {
+      "map": "mountain",
+      "targets": 12,
+      "farthest": 2500,
+      "hit": true,
+      "tracer": true,
+      "delayedSound": true,
+      "fallbackFiring": true
+    },
+    {
+      "map": "canyon",
+      "targets": 10,
+      "farthest": 1500,
+      "hit": true,
+      "tracer": true,
+      "delayedSound": true,
+      "fallbackFiring": true
+    },
+    {
+      "map": "meadow",
+      "targets": 10,
+      "farthest": 1200,
+      "hit": true,
+      "tracer": true,
+      "delayedSound": true,
+      "fallbackFiring": true
+    }
+  ],
+  "errors": []
+}

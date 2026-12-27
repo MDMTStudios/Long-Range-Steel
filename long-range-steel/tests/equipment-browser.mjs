@@ -1,0 +1,58 @@
+import {chromium} from '@playwright/test';
+import assert from 'node:assert/strict';
+import {writeFile,mkdir} from 'node:fs/promises';
+
+const browser=await chromium.launch({headless:true,channel:process.env.BROWSER_CHANNEL||'msedge',args:['--enable-webgl','--enable-unsafe-swiftshader']});
+const page=await browser.newPage({viewport:{width:1440,height:960}}),errors=[];
+page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+// Reproduce the embedded-browser restriction that originally prevented shooting.
+await page.addInitScript(()=>{HTMLElement.prototype.requestPointerLock=()=>Promise.reject(new DOMException('Disabled for integration test','NotAllowedError'));});
+const state=()=>page.evaluate(()=>window.__steel.state());
+const ready=()=>page.waitForFunction(()=>window.__steel?.state().ready&&window.__steel.state().solution,{}, {timeout:60000});
+const finish=()=>page.waitForFunction(()=>window.__steel.state().flightCount===0&&document.getElementById('shot-status').textContent==='READY',{}, {timeout:30000});
+const open=async()=>{await page.keyboard.press('Escape');await page.locator('#equipment-button').click();};
+await mkdir('screenshots',{recursive:true});
+try {
+  await page.goto((process.env.TEST_URL||'http://127.0.0.1:5173')+'/?test=1&map=desert');await ready();
+  await page.locator('#sway').uncheck();await page.locator('#spread').uncheck();await page.locator('#wind-mode').selectOption('steady');await page.locator('#equipment-button').click();
+  await page.locator('#rifle-select').selectOption('precision-chassis');await page.locator('#cartridge-select').selectOption('65-140');
+  await page.locator('#profile-bc').fill('0');await page.locator('#apply-loadout').click();
+  assert.match(await page.locator('#equipment-message').innerText(),/coefficient must/);assert.equal((await state()).loadout.profile.bc,.263);
+  await page.locator('#profile-bc').fill('.505');await page.locator('#profile-dragModel').selectOption('G1');
+  await page.locator('#velocity-unit').selectOption('0.3048');assert.ok(Math.abs(Number(await page.locator('#profile-fps').inputValue())-826.008)<1e-6);
+  await page.locator('#profile-fps').fill('810');await page.locator('#diameter-unit').selectOption('25.4');await page.locator('#profile-diameterInches').fill('7.82');
+  await page.locator('#weight-unit').selectOption('0.06479891');await page.locator('#profile-weightGrains').fill('11.34');
+  await page.locator('#profile-name').fill('My custom .308');await page.locator('#profile-sightInches').fill('1.8');
+  for(const reticle of ['fine-cross','mil-dot','mil-xt'])await page.locator('#reticle-select').selectOption(reticle);
+  await page.locator('#save-setup').click();assert.match(await page.locator('#equipment-message').innerText(),/saved locally/);
+  await page.screenshot({path:'screenshots/06-equipment-workbench.png'});
+  await page.locator('#apply-loadout').click();await page.locator('#equipment-dialog').waitFor({state:'hidden'});
+  let s=await state();assert.equal(s.ammo,10);assert.equal(s.loadout.rifleId,'precision-chassis');assert.equal(s.loadout.profile.dragModel,'G1');assert.ok(Math.abs(s.loadout.profile.fps-810/.3048)<1e-5);assert.equal(s.loadout.reticle,'mil-xt');
+  await page.locator('#begin').click();await page.waitForFunction(()=>!window.__steel.state().paused);
+  assert.equal(await page.evaluate(()=>!!document.pointerLockElement),false);
+  await page.keyboard.press('Space');
+  await page.locator('[data-dial="e+"]').click();assert.equal((await state()).aim.elevation,.1);assert.match(await page.locator('#elevation').innerText(),/\+0.1/);
+  await page.locator('[data-dial="e-"]').click();assert.equal((await state()).aim.elevation,0);
+  await page.locator('[data-dial="w-"]').click();
+  const turretBox=await page.locator('.scope-settings').boundingBox();assert.ok(turretBox.x>1100&&turretBox.y<150);
+  await page.mouse.click(720,480);await page.waitForFunction(()=>window.__steel.state().hits===1);await finish();
+  const count=(await state()).shots;await page.mouse.move(720,480);await page.mouse.down();await page.mouse.move(780,500,{steps:5});await page.mouse.up();assert.equal((await state()).shots,count,'dragging must not fire');
+  await page.keyboard.press('KeyF');await page.waitForFunction(()=>window.__steel.state().shots===2);await finish();
+  await page.keyboard.press('KeyR');await page.waitForFunction(()=>window.__steel.state().ammo===10);await finish();
+  await open();await page.locator('#rifle-select').selectOption('heavy-magnum');await page.locator('#cartridge-select').selectOption('300-195');await page.locator('#reticle-select').selectOption('mil-dot');await page.locator('#apply-loadout').click();await page.locator('#equipment-dialog').waitFor({state:'hidden'});
+  assert.equal((await state()).ammo,5);assert.equal((await state()).loadout.profile.weightGrains,195);
+  await page.locator('#begin').click();await page.keyboard.press('Digit5');await ready();
+  await page.evaluate(()=>{const s=window.__steel.state();window.__steel.setAim({...window.__steel.sightAt(4),elevation:Math.round(s.solution.elevation*10)/10,windage:Math.round(s.solution.windage*10)/10});});
+  await page.keyboard.press('KeyF');await page.waitForFunction(()=>window.__steel.state().flightCount>0&&window.__steel.state().effectCount>0);
+  await page.screenshot({path:'screenshots/07-tracer-flight.png'});
+  await page.keyboard.press('KeyC');await page.locator('#apply-loadout').click();assert.match(await page.locator('#equipment-message').innerText(),/still active/);
+  await page.locator('#equipment-close').click();await page.locator('#begin').click();await finish();assert.ok((await state()).hitPlates.includes(4));assert.equal((await state()).effectCount,0);
+  await page.keyboard.press('KeyV');await page.screenshot({path:'screenshots/08-turrets-and-review.png'});
+  await open();await page.locator('#saved-select').selectOption('0');assert.equal(await page.locator('#profile-name').inputValue(),'My custom .308');await page.locator('#apply-loadout').click();await page.locator('#equipment-dialog').waitFor({state:'hidden'});
+  await page.reload();await ready();s=await state();assert.equal(s.loadout.profile.name,'My custom .308');assert.equal(s.loadout.rifleId,'precision-chassis');
+  await page.locator('#tracer').uncheck();await page.locator('#vapor').uncheck();await page.locator('#begin').click();await page.keyboard.press('KeyF');await page.waitForFunction(()=>window.__steel.state().shots===1);assert.equal((await state()).effectCount,0);await finish();
+  await page.setViewportSize({width:860,height:900});await page.keyboard.press('Escape');await page.locator('#equipment-button').click();await page.screenshot({path:'screenshots/09-compact-workbench.png'});
+  assert.equal(await page.locator('#equipment-dialog').evaluate(el=>el.scrollWidth<=el.clientWidth),true);
+  assert.deepEqual(errors,[]);
+  const report={passed:true,errors,checks:['blocked mouse capture: click, drag, F, reload','top-right turret buttons and readouts','three rifle configurations','preset and custom cartridge application','metric input conversion','G1 and G7 selection','invalid data rejected without losing active setup','three reticles','save and reload named setup','immutable shot profile','tracer and vapor lifetime','in-flight profile changes blocked','effect toggles','compact layout']};await writeFile('screenshots/equipment-browser-report.json',JSON.stringify(report,null,2));console.log(JSON.stringify(report,null,2));
+}catch(e){await page.screenshot({path:'screenshots/equipment-test-failure.png'});console.log('STATE',await state().catch(()=>null),'ERRORS',errors);throw e;}finally{await browser.close();}

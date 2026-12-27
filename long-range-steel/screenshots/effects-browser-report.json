@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "checks": [
+    "each effect alone changes and restores the solution",
+    "bearing",
+    "hit at 1,000 yd with all effects",
+    "saved",
+    "compact layout"
+  ],
+  "errors": []
+}

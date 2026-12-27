@@ -1,0 +1,8 @@
+# Signing key, dependencies, build output and logs. Never commit this folder.
+.local~/
+node_modules
+dist/
+# Published as a GitHub release instead.
+*.apk
+*.idsig
+*-failure*.png

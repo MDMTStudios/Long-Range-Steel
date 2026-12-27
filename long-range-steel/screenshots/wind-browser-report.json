@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "checks": [
+    "unknown by default",
+    "call drives the card",
+    "meter",
+    "flags differ and move",
+    "gusts move impacts",
+    "wrong call misses, right call hits",
+    "review names the wind",
+    "steady wind",
+    "saved"
+  ],
+  "errors": []
+}

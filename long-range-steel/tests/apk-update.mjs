@@ -1,0 +1,71 @@
+// A real update on a running Android emulator: an older test build finds a newer one on a stand-in for GitHub and replaces itself.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdirSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { join, resolve } from 'node:path';
+
+const serial = process.env.ANDROID_SERIAL || 'emulator-5580', app = 'com.longrange.steel', debug = 9334, port = 5190;
+const program = join(process.env.ANDROID_HOME || join(process.env.LOCALAPPDATA, 'Android', 'Sdk'), 'platform-tools', 'adb.exe');
+const adb = (...args) => execFileSync(program, ['-s', serial, ...args]).toString().trim(), shell = (...args) => adb('shell', ...args), wait = ms => new Promise(r => setTimeout(r, ms));
+const folder = resolve('../.local~/update-test'), base = `http://10.0.2.2:${port}`; // The emulator's name for this PC.
+mkdirSync(folder, { recursive: true });
+const build = version => { const file = join(folder, version + '.apk'); execFileSync(process.execPath, ['android/build.mjs'], { env: { ...process.env, TEST_RELEASES: base + '/releases', TEST_APK: file, TEST_VERSION: String(version) } }); return file; };
+const files = [build(20000001), build(20000002)], newest = readFileSync(files[1]);
+
+const key = 'github_pat_TEST_0123456789'; let damaged = true, leaked = false, refused = 0;
+const server = createServer((q, a) => {
+  const known = q.headers.authorization === 'Bearer ' + key;
+  if (q.url === '/file') { leaked ||= !!q.headers.authorization; a.end(newest); return; }
+  if (!known) { refused++; a.writeHead(401).end(); return; }
+  if (q.url === '/asset') { a.writeHead(302, { Location: base + '/file' }).end(); return; }
+  a.end(JSON.stringify({ tag_name: 'v1.0.20000002', assets: [{ name: 'LongRangeSteel.apk', url: base + '/asset', digest: 'sha256:' + (damaged ? '0'.repeat(64) : createHash('sha256').update(newest).digest('hex')) }] }));
+}).listen(port, '127.0.0.1');
+
+let socket, next = 0;
+async function connect() {
+  socket?.close();
+  // The process may end and return at any moment, so look it up on every try.
+  for (let i = 0; i < 60; i++) try {
+    adb('forward', `tcp:${debug}`, `localabstract:webview_devtools_remote_${shell('pidof', app)}`);
+    const [page] = await (await fetch(`http://127.0.0.1:${debug}/json`)).json(); socket = new WebSocket(page.webSocketDebuggerUrl);
+    await new Promise((ok, bad) => { socket.onopen = ok; socket.onerror = bad; }); await until(`!document.querySelector('#begin').disabled`); return;
+  } catch { await wait(250); }
+  throw new Error('No WebView');
+}
+const js = expression => new Promise((ok, bad) => {
+  const id = ++next, timer = setTimeout(() => bad(new Error('No answer')), 10000);
+  const listen = e => { const m = JSON.parse(e.data); if (m.id !== id) return; clearTimeout(timer); socket.removeEventListener('message', listen); m.result?.exceptionDetails ? bad(new Error(JSON.stringify(m.result.exceptionDetails))) : ok(m.result.result.value); };
+  socket.addEventListener('message', listen); socket.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression, returnByValue: true } }));
+});
+async function until(expression) { for (let i = 0; i < 60; i++) { if (await js(expression).catch(() => false)) return; await wait(250); } throw new Error('Timed out: ' + expression + ' ' + await js(`LongRangeApp.state()`).catch(() => '')); }
+const message = text => until(`document.querySelector('#update-message').textContent.includes(${JSON.stringify(text)})`);
+const enter = value => js(`(()=>{document.querySelector('#update-key').value='${value}';document.querySelector('#update-save').click()})()`);
+const installed = () => shell('dumpsys', 'package', app).match(/versionCode=(\d+)/)[1];
+const start = async () => { shell('am', 'start', '-W', '-n', `${app}/.MainActivity`); await connect(); };
+const home = () => shell('input', 'keyevent', 'KEYCODE_HOME');
+
+try {
+  try { adb('uninstall', app); } catch { /* Not installed. */ }
+  adb('install', files[0]); await start(); assert.equal(await js(`document.querySelector('#app-update summary').textContent`), 'APP UPDATES · 1.0.20000001');
+  await js(`document.querySelector('#app-update').open=true`);
+  await enter('github_pat_WRONG_0123456789'); await message('did not accept the key'); assert.ok(refused > 0);
+  await js(`document.querySelector('#update-forget').click()`); await enter(key); await message('damaged'); assert.equal(installed(), '20000001');
+  damaged = false; await js(`document.querySelector('#update-check').click()`); await until(`document.querySelector('#app-update summary').textContent==='UPDATE READY · 1.0.20000002'`);
+  assert.equal(leaked, false, 'the key goes to GitHub only'); assert.ok(!(await js('LongRangeApp.state()')).includes('github_pat'), 'the page cannot read the key');
+
+  // Without permission nothing installs; INSTALL NOW opens Android's own switch for it.
+  home(); await wait(2500); assert.equal(installed(), '20000001'); await start();
+  await js(`document.querySelector('#update-install').click()`); let top = ''; for (let i = 0; i < 30 && !/settings/i.test(top); i++) { await wait(300); top = shell('dumpsys', 'activity', 'activities').match(/topResumedActivity=.*/)?.[0] || ''; } assert.match(top, /settings/i);
+  shell('appops', 'set', app, 'REQUEST_INSTALL_PACKAGES', 'allow'); await start();
+  // A session with shots is left alone; without one, leaving the game is enough.
+  await js(`LongRangeApp.busy(true)`); home(); await wait(3000); assert.equal(installed(), '20000001', 'not during a session'); await start();
+  await js(`(()=>{const e=document.querySelector('#wind-variation');e.value='40';e.dispatchEvent(new Event('change'));LongRangeApp.busy(false)})()`); await wait(1500);
+  home(); for (let i = 0; i < 40 && installed() !== '20000002'; i++) await wait(500);
+  assert.equal(installed(), '20000002', 'updated without a tap');
+  await start(); assert.equal(await js(`document.querySelector('#app-update summary').textContent`), 'APP UPDATES · 1.0.20000002');
+  assert.equal(await js(`document.querySelector('#wind-variation').value`), '40', 'settings kept'); assert.equal(await js(`JSON.parse(LongRangeApp.state()).hasKey`), true, 'key kept');
+  await message('Up to date');
+  console.log(JSON.stringify({ passed: true, checks: ['wrong key', 'damaged download refused', 'key not passed on or shown to the page', 'permission needed', 'waits for the session', 'updates on leaving', 'settings and key kept'] }));
+} finally { socket?.close(); server.close(); server.closeAllConnections(); }

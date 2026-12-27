@@ -1,0 +1,71 @@
+# Long Range: handoff
+
+Updated 2026-12-27 by Claude Opus 5.6. Read this first, then `ASSESSMENT AND ROADMAP.md`. The brief is `OPUS HANDOFF PROMPT.md`.
+
+## State
+
+- **Decided by Daniel 2026-12-27: stay on the web, and support phones.** Unity is off the table.
+- The game runs on desktop and, in an emulated phone browser, by touch. 59 numerical tests, the build and eight browser suites pass.
+- **Stage 3 is done (2026-12-27):** `src\wind.ts` (one seeded wind field for bullet, flags and meter), wind call and three wind modes in `src\main.ts`, flags in `src\scene.ts`. **The default wind is now unknown**; tests that need exact hits choose `steady`.
+- **Stage 2 is done (2026-12-27):** `src\dispersion.ts` (seeded spread, wobble, hit chance), `src\shots.ts` (shot records, replay, breakdown of a miss). `?seed=5` in the address fixes the session's seed.
+- Added 2026-12-27: `src\touch.ts` (all touch input), phone layout at the end of `src\style.css` under `body.touch`, true scope field on phones (`trueField`, `eyepieceZoom` in `src\ballistics.ts`), eyepiece-only rendering and automatic resolution in `src\scene.ts`, icons and manifest in `public\`.
+- **Daniel wants an APK (2026-12-27).** `LongRangeSteel.apk` is built by `long-range-steel\android\build.mjs` without Gradle or downloads, and passes `tests\apk-android.mjs` on an emulator.
+- **Never tried on a real phone.** Frame rate, feel and sound are unknown.
+- Added 2026-12-26: spin drift, aerodynamic jump, Earth rotation, BC by speed, powder temperature and cant, in `src\effects.ts` and `src\ballistics.ts`. The first four are on by default, with switches in the menu under Ballistic effects. Details and references: `long-range-steel\VERIFICATION.md`.
+- Fixed: guidance failed on angled lanes in strong wind.
+- **Git (2026-12-27):** private repository `MDMTStudios/Long-Range-Steel`; git data is in `.local~\git` so that it does not sync. **It must stay private** until the LGPL notice is settled. Release with `node android/release.mjs "What changed"`; installed apps update themselves (`android\java\...\Updater.java`) with a read-only key Daniel enters in the app. Never put a key in the code.
+- The untouched original is `C:\Users\danie\Desktop\Cloud\Codex\long-range-steel`; compare against it to see every change.
+
+## Where things are
+
+`.local~\` holds everything that must not sync. Nextcloud ignores names ending in `~`; checked on 2026-12-26 with a test file and the client's log. No Nextcloud setting was changed.
+
+| Path | What |
+|---|---|
+| `.local~\deps\` | copies of `package.json` and `package-lock.json`, and the real `node_modules` |
+| `long-range-steel\node_modules` | a link (junction) to it. Nextcloud does not follow it |
+| `.local~\signing\` | **keep:** the APK signing key and its password. Without it, updates need an uninstall first, which loses saved settings. Not synced, so not backed up |
+| `.local~\apk\` | APK build files; disposable |
+| `.local~\dist\` | build output |
+| `.local~\baseline-run\`, `after\`, `codex-check\` | today's test logs, screenshots and the comparison with Codex's code; disposable |
+
+**Never run `npm ci` or `npm install` inside `long-range-steel\`.** npm replaces the link with real files, and they sync. `CLAUDE.md`, and the message in `Start-game.cmd`, still say to run it there. To reinstall: copy both package files to `.local~\deps\`, run `npm ci` there, and if the link is missing run `mklink /J node_modules ..\.local~\deps\node_modules` in `long-range-steel\` from a Command Prompt.
+
+## Commands (in `long-range-steel\`)
+
+```
+npm run dev -- --port 5173 --strictPort
+npm test
+npx tsc --noEmit
+npx vite build --outDir ../.local~/dist --emptyOutDir     # "npm run build" would write into the synced folder
+node tests/effects-browser.mjs                            # and browser, equipment-, maps-, reticles-, spread-, wind-, mobile-browser
+```
+
+Browser suites need the dev server, `BROWSER_CHANNEL=msedge`, and `TEST_URL` if the port is not 5173. They write to `screenshots\` under the current folder. Run at most two at once.
+
+**Check what is on port 5173 first.** On 2026-12-26 an older server for Codex's copy was running there, and tests aimed at it passed without touching this copy.
+
+## Open
+
+1. **Daniel:** a try of the APK on his own phone, and a read-only GitHub key for its updates (README, Android app).
+2. **Daniel:** not done, because auto mode blocked it on 2026-12-26:
+   - correcting the `npm ci` lines in `CLAUDE.md` and `Start-game.cmd`, pointing `npm run build` and `preview` at `.local~\dist`, and a `Setup.cmd` that does the reinstall steps above
+3. Make the source readable without changing behaviour. It touches every line, so do it in its own commit.
+4. Next: roadmap stage 4, or stage 1's leftovers (cant control, transonic drag curves). Whether wind reading is too hard or too easy needs Daniel's play; **Changes and gusts** adjusts it.
+5. Real bullet lengths and real dope. Current lengths are estimates.
+6. LGPL notice for `bclibc` before the APK is given to anyone else or anything is published.
+7. A row for `LANES.md`, proposed to Daniel, not added:
+
+   | Seat | Works in | Only this seat writes | Its task list |
+   |---|---|---|---|
+   | **LONG RANGE** | `C:\Users\danie\Desktop\Cloud\Long Range\` | the shooting simulator's code, assets, tests and handoff docs | none; open items go in `HANDOFF.md` |
+
+## Traps
+
+- Browsers send no `click` for a second finger. Anything used while another thumb is down must act on pointer events (see `touch.ts`).
+- In the browser tests, a DevTools `touchEnd` lists the fingers being lifted, not the ones that stay.
+
+- `DragModelMultiBC` writes into the drag table it is given. Always pass a copy.
+- The solver's `Vacuum` atmosphere hangs.
+- Spin drift is silently zero unless both twist and bullet length are given.
+- Wind bearings describe where the air is going, not where it comes from.

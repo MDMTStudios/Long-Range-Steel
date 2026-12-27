@@ -1,0 +1,123 @@
+# Verification record
+
+## Automated numerical checks
+
+`npm test`: 36 passing tests, with no skipped tests (2026-12-26). The version received from Codex had 26, not the 20 stated here before.
+
+Coverage includes unit conversions, solver/world axes, exact target ranges, zero and sight height, wind signs and head/tailwind velocity effects, positive-up/right turret direction, 0.1 mil click size, FFP angular projection, small circular-plate segment intersections, and intersections with the rendered terrain heightfield.
+
+Guidance produces actual steel hits on all five plates in calm, default and alternate weather, both with full-precision and rounded 0.1 mil settings. Collision results and one-time impact/sound events agree at 15/30/60/144 fps and with a 10-second dropped frame. The sound return delay at 1,000 yd exceeds 2.6 seconds, in addition to solver flight time.
+
+New equipment checks cover all three presets at 1,000 yd, custom G1 profiles, a 200 yd zero and changed sight height, velocity/BC changes, weight-dependent energy, immutable adapter input snapshots, malformed local storage and invalid numeric input. A 500 ft/s custom profile returns a genuine incomplete solver trajectory whose earlier terrain collision remains playable. Reticle tests check floating-dot size, 0.2 mil hashes and whole/partial-mil tree-dot sizes.
+
+## Expanded ranges
+
+All 32 targets on Granite Pass, Redrock Canyon, and Highland Meadow are checked with the actual solver, rounded 0.1 mil turrets, and rendered-terrain collision. A grassland berm initially blocked the next target lane; moving new-map berms behind their target along the sight ray and widening the grassland fan fixed the obstruction. All plates are above ground and within their map mesh.
+
+The mountain range ends at exactly 2,500 yards, with 12 plates. The default cartridge also passes a 2,500-yard hit test. Impact and sound events occur once at 15/60 fps and through a 30-second dropped frame. The sound return delay at that target is approximately 6.7 seconds after impact.
+
+## Ballistic effects (added 2026-12-26)
+
+Tests: `tests/effects.test.ts`. With every effect off, trajectories were compared with Codex's original adapter for all three presets and two aims in a 20 mph wind: every number identical.
+
+| Check | Reference | Tolerance |
+|---|---|---|
+| Drop, time, 10 mph drift at 1,000 yd | Second integrator written for the tests: RK4, drag looked up at each stage, sharing only the G7 table | 1 in, 0.003 s, 0.3 in |
+| Earth rotation, 5 latitude and bearing cases | Same integrator, acceleration -2ω×v, ω = 7.2921159e-5 rad/s | 0.05 in for the effect alone |
+| Stability factor | [Miller rule worked example](https://en.wikipedia.org/wiki/Miller_twist_rule), .30-06 180 gr, 1.180 in, S = 2.0 at 12.09 in twist | 0.01 |
+| Spin drift at 500 and 1,000 yd | Litz approximation 1.25 (S + 1.2) t^1.83 inches, less the part sighted out at the zero | 0.02 in |
+| Aerodynamic jump | Litz regression 0.01 S - 0.0024 L + 0.032 MOA per mph, read from a [third-party implementation](https://docs.rs/crate/ballistics-engine/0.31.0/source/src/aerodynamic_jump.rs) and its test value (0.399 MOA) | 1e-9 formula, 0.02 in on the range |
+| BC by speed | [Hornady BC table](https://www.hornady.com/bc), Mach 2.25 / 2.0 / 1.75; equal steps must reproduce the constant BC | 0.1 mm at 1,000 yd |
+| Powder temperature | Linear rate entered by the player | 0.01 ft/s |
+| Cant | Rotation of both turret axes by the cant angle | 5e-6 rad, 3e-5 rad vertical |
+
+Effect on the .308 preset's dial, 10 mph left-to-right, latitude 40, firing east (1,000 yd / 1,500 yd): spin drift 0.28 L / 0.62 L; jump 0.13 U / 0.13 U; Earth rotation 0.08 D and 0.07 L / 0.14 D and 0.12 L; BC by speed 0.16 U and 0.10 L / 0.74 U and 0.17 L.
+
+**Not validated:**
+
+- The bullet lengths (1.24, 1.38, 1.46 in) are estimates; no published figure was found. An error of 0.03 in moves .308 spin drift by about 0.013 mil at 1,000 yd and 0.03 mil at 1,500 yd.
+- The jump formula was not checked against Litz's own book. It is a regression, described by that implementation as valid mainly near S = 1.75.
+- The second integrator shows that the equations are solved correctly, not that the drag curve matches a real bullet.
+- No BC below Mach 1.75 was found at Hornady. Transonic and subsonic drag is still G7-shaped.
+- No powder rate is supplied for any cartridge: the default is 0.
+
+**Bug fixed:** guidance computed the path only 2 m past the target, so a bullet drifting right on an angled lane never reached the plate's plane. In a 20 mph left-to-right wind Codex's version had no solution for 13 target and cartridge combinations. A test now covers the nearest and farthest plates of every range in 20 mph from both sides.
+
+**Known package limit:** `js-ballistics` 3.2.1 hung (over 100 s, stopped by hand) when given its `Vacuum` atmosphere. The game never uses it.
+
+## Software reference comparisons
+
+Source: [js-ballistics upstream trajectory tests](https://github.com/o-murphy/js-ballistics/blob/master/__tests__/trajectory.test.ts), the G1/G7 reference tables read during implementation. These are **agreement with a software reference**, not independent physical validation. The integrated package is pinned to 3.2.1.
+
+Shared inputs: BC .223, 168 gr, .308 inch diameter, 1.282 inch length, 2750 ft/s, sight height 2 inches, ICAO atmosphere, 5 mph wind at package `directionFrom = -45°`. G1 uses zero elevation .001228 radians and no twist; G7 uses 4.221 MOA and 12 inch twist, matching the upstream case. Spin drift is enabled only in that reference test; game profiles disable it.
+
+| Model | Range yd | Expected / actual ft/s | Expected / actual height in | Expected / actual drift in | Expected / actual time s |
+|---|---:|---|---|---|---|
+| G1 | 100 | 2351.2 / 2351.326 | 0 / -0.132 | -0.6 / -0.555 | .118 / .117997 |
+| G1 | 500 | 1169.1 / 1168.644 | -87.9 / -88.564 | -19.5 / -19.444 | .857 / .857336 |
+| G1 | 1000 | 776.4 / 776.086 | -823.9 / -825.697 | -87.5 / -87.557 | 2.495 / 2.495348 |
+| G7 | 100 | 2545 / 2545.101 | 0 / .000 | -.2 / -.206 | .113 / .113399 |
+| G7 | 500 | 1814 / 1813.642 | -56.2 / -56.212 | -6.3 / -6.286 | .672 / .672275 |
+| G7 | 1000 | 1086 / 1085.271 | -399.9 / -399.848 | -31.6 / -31.641 | 1.748 / 1.747774 |
+
+Tolerances match the documented reference tests: 5 ft/s velocity, .06 s time, .5 / 1 / 4 inches vertical at 100 / 500 / 1,000 yd, and .5 / 1 / 1.5 inches lateral. All pass.
+
+An additional manufacturer-chart comparison uses [Hornady .308 Win 168 ELD Match](https://www.hornady.com/ammunition/rifle/308-win-168-gr-eld-match): 2700 ft/s, G7 .263, 168 gr, .308 inch diameter, 1.5 inch sight height and a 200 yd zero. The page's 100–500 yd velocity values are 2530, 2366, 2209, 2057, 1912 ft/s; heights are +2, 0, -8.2, -23.5, -47.1 inches. Under **assumed ICAO atmosphere**, all comparisons pass tolerances of 25 ft/s and 1.5 inches. Unspecified manufacturer conditions and fixed-BC assumptions mean this is a plausibility comparison, not live-fire validation.
+
+## Shot spread, hit chance and replay
+
+`src/dispersion.ts` and `src/shots.ts`, tested in `tests/dispersion.test.ts` and `tests/shots.test.ts`:
+
+- **Velocity and rifle error** are normal, with the entered standard deviation (40,000 shots, within 1.5%). The five-shot group setting is the *mean extreme spread*, converted by 3.066 standard deviations per axis. Simulated groups match √π σ for two shots (exact) and 3.813 σ for ten ([DTIC ADA006586](https://apps.dtic.mil/sti/pdfs/ADA006586.pdf), Table 1), within 1.5%. The five-shot factor itself is confirmed by simulation and by the 1.24 ratio of ten- to five-shot groups on [Ballistipedia](https://dbookstaber.github.io/ballistipedia/range-statistics/). Both sources were read through a search summary.
+- **Wobble** replaces two sine waves. It has the entered standard deviation, no jumps and no repeating period over the two minutes tested, and depends on time and seed only, not on frame rate.
+- **Hit chance** agrees with 500 shots flown through the solver on each of the 700 and 1,000 yd plates, within three standard errors. Round-plate and square-plate integrals agree with their closed forms.
+- **Repeatability:** a shot depends only on session seed and shot number. A replay recomputes the shot from its inputs and gives an identical path. The parts of a miss add up exactly.
+
+The defaults (10 fps, 0.75 MOA, 0.06 mil) are game settings, not measurements of a rifle. Not modelled: shot-to-shot BC variation, barrel warming, errors in judging range.
+
+## Wind along the range
+
+`src/wind.ts` holds one wind field, seeded by the session. The bullet, the flags and the meter all read it. Tests: `tests/wind.test.ts`, `tests/shots.test.ts`.
+
+- **How the bullet meets it:** the path is cut into 25 m layers. Each layer gets the wind at its middle, at the moment the bullet is there, taken from a calm-air flight time. The solver then flies the layered wind.
+- **Even wind:** the layered path equals the plain wind setting within 2 mm at 1,000 yd, with and without the other effects, for three directions.
+- **Changing wind:** three cases (rising with distance, switching direction, rising during the flight) agree with the independent integrator within 0.5 inch of drift at 1,000 yd. The two share only the drag table.
+- **Halves add up:** 10 mph over the first half plus 10 mph over the second half equals 10 mph everywhere within 1%, and the near half moves the bullet over 1.3 times as far as the far half.
+- **The field** has the average and variation entered, is smooth, and repeats by seed. The meter tracks the wind at 10 m closely (correlation above 0.9) and says almost nothing about the wind at 1,800 m.
+- **Flags** stand out 4 degrees per mph up to level, the marksmanship rule "angle divided by 4", in [Marine Corps weather training](https://www.trngcmd.marines.mil/Portals/207/Docs/wtbn/MPMS/ART-03%20Effects%20of%20Weather_Media.pdf), read through a search summary. A real flag's angle also depends on its cloth.
+- **What reading is worth** (120 seeded winds of 3 to 15 mph, default .308 and spread, perfect hold, measured once on 2026-12-27, not a test): dialling the meter alone hits 97 / 90 / 63% at 500 / 700 / 1,000 yd; a plain average of meter and flags hits 100 / 98 / 79%.
+
+Game settings, not measurements: 25% variation, cross-wind gusts at 0.8 of along-wind gusts, and gust sizes of 80 to 350 m lasting 5 to 150 s. No source was found that confirms the 0.8. Not modelled: vertical wind, wind growing with height, terrain steering the wind.
+
+## App updates
+
+`tests/apk-update.mjs` passed on an Android 15 emulator on 2026-12-27: an older build replaced itself with a newer one without a tap, and kept its settings and key. A wrong key and a damaged download (SHA-256) are refused, the key is not sent on when GitHub redirects to its file server and cannot be read by the page, nothing installs without Android's permission, and a session with shots is not interrupted. The test uses its own two builds and a stand-in for GitHub.
+
+## Phone scope field of view
+
+`tests/optics.test.ts`: the field across the phone eyepiece is 18.7 ft at 5× and 4.92 ft at 25× at 100 yd, on four screen shapes, with the reticle at the same scale. Reference: Nightforce ATACR 5-25x56 F1, as listed by [Adorama](https://www.adorama.com/nfc553.html) and [Brownells](https://www.brownells.com/optics/scopes/rifle-scopes/atacr-5-25x56mm-f1-ffp-illuminated-rifle-scope), read through a search summary rather than the maker's own sheet. Magnifications in between are interpolated by a power law. The desktop scope still uses the original, wider field.
+
+## Browser checks
+
+Playwright runs isolated headless Edge profiles at 1440 × 960 and checks a compact 860 × 900 layout. The same tests run against the built production preview, not just TypeScript development modules.
+
+- `tests/browser.mjs`: initialization, mouse capture/release, scope, magnification, turret keys, hits and deliberate misses, reload, weather, pause time-freezing, every plate, challenge completion, review, restart and saved preferences.
+- `tests/equipment-browser.mjs`: deliberately rejected pointer lock; click firing, F firing, drag without an accidental shot, clickable top-right turrets and readouts, workbench presets/custom inputs, metric conversions, invalid BC rejection, rifle changes and capacities, reticles, local save/reload, in-flight equipment guard, tracer/vapor lifetime and disabling, and compact layout.
+- `tests/maps-browser.mjs`: new-player mountain default, range selection, all target buttons, bracket-key selection, turret readouts, farthest-target hits on all three new maps, tracer lifetime, impact versus sound timing, challenge counts, blocked pointer lock, and compact layout.
+- `tests/reticles-browser.mjs`: selection, sources, scope view, hit and persistence for the four branded reticles.
+- `tests/effects-browser.mjs`: each effect alone changes and restores the 1,000 yd solution; bearing; a hit with all effects on; saved settings; compact layout.
+- `tests/spread-browser.mjs`: hit chance follows the settings; same dial, different impacts; review parts; an old shot recomputed exactly; replay is not scored; seeds; saved settings. The older suites switch shot spread off because they check exact hits.
+- `tests/wind-browser.mjs`: wind unknown by default; the call drives the card; flags differ and move; gusts alone spread shots; a wrong call misses and the review says so; the right call hits. The older suites use steady wind because they check exact hits.
+- `tests/mobile-browser.mjs`: real touch events on four emulated phone sizes (844×390, 390×844, 667×375, 375×667): every control on screen, at least 34 px and not overlapping; and at 844×390 aim, pinch, turret tap and hold, STEADY and FIRE with two fingers, a 500 yd hit, review, reload and pausing under a held finger. **Emulated only: no real phone, iPhone browser or frame rate has been tested.** Report: `screenshots/mobile-browser-report.json`; screenshots 12–17.
+- `tests/apk-android.mjs`: the real APK on an Android 15 emulator with Android touch input: fills the screen, swipe aims, 500 yd hit, leaving pauses and keeps the session, turning keeps it, Back pauses then leaves, settings survive a restart, no internet permission. Passed four times running on 2026-12-27 and twice more with shot spread added; once with the wind added (60 frames per second); one earlier run lost a swipe, probably under Android's one-time full-screen notice. Its 60 fps is this PC's graphics card, not a phone's. Screenshots 18–19. **No real phone tested, and sound was not checked.**
+- All eight browser suites passed on 2026-12-27. The phone suite opens two pages at once: run it alone. Beside another suite, Edge once crashed while loading the page; alone it passed three times running. All five desktop suites passed on 2026-12-26 against the development server in headless Edge. Run at most two at once: the equipment suite has a time-critical step that failed when four ran together.
+- Reports: `screenshots/maps-report.json`, `screenshots/browser-report.json` and `screenshots/equipment-browser-report.json`. Browser exceptions and console errors are test failures. Screenshots 01–09 capture the menu, scope, review, rifles, workbench and effects.
+- `npm run build` performs strict TypeScript checking and produces `dist/`. A bundle-size advisory is expected because the local bundle includes Three.js and WebAssembly; there are no external solver fetches.
+
+The numerical tests validate timing and geometry; they do not establish real-world ammunition accuracy. Audio is procedural, and browser tests do not judge its subjective realism. MIL-XT outer lettering/layout is approximate. No Applied Ballistics validation has been performed.
+
+## Audio work still pending
+
+A replacement steel sample was generated with Sound, but its local save failed with a folder-access denial before either source file could be written. The sample was not auditioned or bundled. The existing procedural steel sound remains unchanged; sound-delay tests validate scheduling only.
+
+Final map suite also passed against the production build on port 5174 after label spacing changes. Gameplay and equipment regression suites passed against the development server from the new folder, with no browser console errors.

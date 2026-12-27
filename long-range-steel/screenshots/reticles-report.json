@@ -1,0 +1,42 @@
+{
+  "passed": true,
+  "checks": [
+    {
+      "id": "vortex-ebr-7c",
+      "selection": true,
+      "source": true,
+      "dimensions": true,
+      "scope": true,
+      "hit": true,
+      "persistence": true
+    },
+    {
+      "id": "leupold-pr2",
+      "selection": true,
+      "source": true,
+      "dimensions": true,
+      "scope": true,
+      "hit": true,
+      "persistence": true
+    },
+    {
+      "id": "athlon-aprs6",
+      "selection": true,
+      "source": true,
+      "dimensions": true,
+      "scope": true,
+      "hit": true,
+      "persistence": true
+    },
+    {
+      "id": "nightforce-mil-r",
+      "selection": true,
+      "source": true,
+      "dimensions": true,
+      "scope": true,
+      "hit": true,
+      "persistence": true
+    }
+  ],
+  "errors": []
+}

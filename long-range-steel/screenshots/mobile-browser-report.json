@@ -1,0 +1,21 @@
+{
+  "passed": true,
+  "screens": [
+    "portrait",
+    "small-landscape",
+    "landscape",
+    "small-portrait"
+  ],
+  "checks": [
+    "control size, reach and overlap",
+    "aim",
+    "pinch",
+    "turret tap and hold",
+    "steady and fire with two thumbs",
+    "500 yd hit",
+    "review",
+    "reload",
+    "pause releases touches"
+  ],
+  "errors": []
+}
